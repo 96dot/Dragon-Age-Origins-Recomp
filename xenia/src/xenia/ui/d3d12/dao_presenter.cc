@@ -39,6 +39,21 @@ namespace ui {
 namespace d3d12 {
 
 namespace {
+// Whether scRGB the swap chain says it presents is shown as scRGB. Not by
+// Wine's X11 driver outside gamescope: vkd3d-proton reports scRGB presentable
+// there (with or without Proton's HDR), but X11 (XWayland) shows the back
+// buffer as SDR values. Inside gamescope (GAMESCOPE_WAYLAND_DISPLAY, also with
+// the X11 driver), and with Wine's Wayland driver, the answer holds.
+bool ScRgbShownAsReported() {
+  const HMODULE ntdll = GetModuleHandleW(L"ntdll.dll");
+  if (!ntdll || !GetProcAddress(ntdll, "wine_get_version")) {
+    return true;
+  }
+  wchar_t value[2];
+  return !GetModuleHandleW(L"winex11.drv") ||
+         GetEnvironmentVariableW(L"GAMESCOPE_WAYLAND_DISPLAY", value, 2) != 0;
+}
+
 // A half float's value (IEEE: exponent 31 infinity or NaN, 0 subnormal);
 // negative ones are 0.
 float HalfToFloat(uint16_t half) {
@@ -139,21 +154,50 @@ bool D3D12Presenter::DaoConnectHdrOutput() {
   paint_context_.hdr_source.Reset();
   paint_context_.ui_layer.Reset();
   if (paint_context_.swap_chain_hdr) {
-    paint_context_.swap_chain->SetColorSpace1(
-        DXGI_COLOR_SPACE_RGB_FULL_G10_NONE_P709);
+    // scRGB where it's shown as such: always on Windows, but not under Proton
+    // in a desktop window through Wine's X11 driver (ScRgbShownAsReported),
+    // nor where scRGB isn't presentable (GNOME offers HDR10 only), where the
+    // back buffer would be shown as SDR values: the linear image far too dark,
+    // and SDR white, at the paper white, clipped with everything above 40%.
+    // There it's encoded as SDR instead, as on an SDR display.
+    IDXGISwapChain3& swap_chain = *paint_context_.swap_chain.Get();
+    auto presentable = [&swap_chain](DXGI_COLOR_SPACE_TYPE color_space) {
+      UINT support = 0;
+      return SUCCEEDED(swap_chain.CheckColorSpaceSupport(color_space,
+                                                         &support)) &&
+             (support & DXGI_SWAP_CHAIN_COLOR_SPACE_SUPPORT_FLAG_PRESENT);
+    };
+    paint_context_.swap_chain_scrgb =
+        presentable(DXGI_COLOR_SPACE_RGB_FULL_G10_NONE_P709) &&
+        ScRgbShownAsReported() &&
+        SUCCEEDED(
+            swap_chain.SetColorSpace1(DXGI_COLOR_SPACE_RGB_FULL_G10_NONE_P709));
+    // (vkd3d-proton refuses the SDR colour space for a 16-bit float swap
+    // chain, which its X11 window shows as SDR all the same: ignored. Not
+    // reached on Windows, where scRGB is always shown.)
+    if (!paint_context_.swap_chain_scrgb) {
+      swap_chain.SetColorSpace1(DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709);
+    }
     paint_context_.display_hdr = false;
     Microsoft::WRL::ComPtr<IDXGIOutput> output;
     Microsoft::WRL::ComPtr<IDXGIOutput6> output6;
     DXGI_OUTPUT_DESC1 output_desc;
-    if (SUCCEEDED(paint_context_.swap_chain->GetContainingOutput(&output)) &&
+    if (paint_context_.swap_chain_scrgb &&
+        SUCCEEDED(paint_context_.swap_chain->GetContainingOutput(&output)) &&
         SUCCEEDED(output.As(&output6)) &&
         SUCCEEDED(output6->GetDesc1(&output_desc))) {
       paint_context_.display_hdr =
           output_desc.ColorSpace == DXGI_COLOR_SPACE_RGB_FULL_G2084_NONE_P2020;
     }
-    XELOGI("D3D12Presenter: scRGB output on an {} display{}",
-           paint_context_.display_hdr ? "HDR" : "SDR",
-           hdr_scrgb_ ? ", HDR quality High (scRGB throughout)" : "");
+    if (paint_context_.swap_chain_scrgb) {
+      XELOGI("D3D12Presenter: scRGB output on an {} display{}",
+             paint_context_.display_hdr ? "HDR" : "SDR",
+             hdr_scrgb_ ? ", HDR quality High (scRGB throughout)" : "");
+    } else {
+      XELOGW(
+          "D3D12Presenter: HDR output can't be shown in this window (no "
+          "scRGB): SDR output");
+    }
     display_hdr_.store(paint_context_.display_hdr, std::memory_order_relaxed);
     D3D12_RESOURCE_DESC hdr_source_desc = {};
     hdr_source_desc.Dimension = D3D12_RESOURCE_DIMENSION_TEXTURE2D;
@@ -314,8 +358,11 @@ void D3D12Presenter::DaoEncodeHdrSource(
       display_hdr
           ? dao_live::HdrPeakRatio(paper_white)
           : 1.0f,
-      // DAO: a gamma from the config the shader can use.
-      float(std::clamp(cvars::present_hdr_gamma, 1.0, 3.0)),
+      // DAO: a gamma from the config the shader can use. A back buffer shown
+      // as SDR takes the SDR image as it is (gamma 1: left encoded).
+      paint_context_.swap_chain_scrgb
+          ? float(std::clamp(cvars::present_hdr_gamma, 1.0, 3.0))
+          : 1.0f,
       game_hdr ? (hdr_scrgb_ ? 2.0f : 1.0f) : 0.0f,
       // The UI layer's white: an SDR image's.
       ui_over_hdr ? (display_hdr ? paper_white / 80.0f : 1.0f) : 0.0f};

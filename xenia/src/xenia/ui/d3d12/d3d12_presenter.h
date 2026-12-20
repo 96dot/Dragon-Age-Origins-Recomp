@@ -333,6 +333,10 @@ class D3D12Presenter final : public Presenter {
         swap_chain_buffers;
     // DAO HDR output.
     bool swap_chain_hdr = false;
+    // The HDR swap chain is shown as scRGB (linear). Otherwise (scRGB can't be
+    // presented, as under Proton without an HDR-capable window) as SDR, and
+    // what's written to it is gamma-encoded instead.
+    bool swap_chain_scrgb = false;
     bool display_hdr = false;
     Microsoft::WRL::ComPtr<ID3D12Resource> hdr_source;
     // DAO: the UI drawn over the game's own HDR, in SDR (kSwapChainFormat,
