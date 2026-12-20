@@ -189,7 +189,7 @@ there.
 | `DAO_GPU_TRACE=1/2`, `DAO_GPU_FRAME_TRACE=<swap>` | PM4 log; one frame's draws and resolves |
 | `DAO_GPU_TIMING=1` | GPU ms per frame section, every 300 frames, in `xenia.log` |
 | `DAO_DRED=1` | D3D12 breadcrumbs and page-fault data on device loss |
-| `DAO_FRAME_HISTORY=1` | finds one-frame flickers, saves their draw lists |
+| `DAO_FRAME_HISTORY=1` | finds one-frame flickers, saves their draw lists; `DAO_FRAME_HISTORY_SAVE_AT=<s>,...` saves the last frames |
 | `DAO_THREAD_STATS=<s>`, `DAO_PROFILE=...` | per-thread CPU %, sampled guest stacks |
 | `DAO_DUMP_AFTER=<s>` | thread dump with host stacks (`scripts/symbolize.py`) |
 | `DAO_RES_SCALE`, `DAO_HDR`, `DAO_FRAME_RATE` | override settings for one run |
