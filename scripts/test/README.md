@@ -1,8 +1,8 @@
 # Unattended test runs
 
 Scripts to run the game without a person at the controller and check the result
-without watching it. They run from Git Bash (or any POSIX shell) on Windows, with
-Python 3 and Pillow.
+without watching it. They run from Git Bash (or any POSIX shell) on Windows, and on
+Linux (see Linux below), with Python 3 and Pillow.
 
 ```sh
 # Load the latest save and turn the camera for 100 s at 4K with FSR 4, motion vectors off:
@@ -18,7 +18,8 @@ python scripts/test/perf_summary.py out/perf/dao.log 75
 `run_game.sh` does the bookkeeping every run needs:
 
 - refuses to start while the game is running (someone may be playing);
-- opens the window in the background (`DAO_BACKGROUND=1`), so it doesn't take focus;
+- opens the window in the background (`DAO_BACKGROUND=1`), so it doesn't take focus
+  (on Linux, by default, there's no window at all);
 - gives the game a test copy of `userdata/config.toml` (launcher hidden, intro logos
   skipped, plus the `section.key=value` overrides) and puts the user's back afterwards,
   checking it byte for byte, even when interrupted;
@@ -27,6 +28,9 @@ python scripts/test/perf_summary.py out/perf/dao.log 75
   (`KEEP_SAVES=1` keeps them) and warns if an existing one changed;
 - collects `capture_N.png` (every `CAPTURE` s, default 2), `dao.log` and `xenia.log`
   into the output folder, and prints any abort or device-loss lines.
+
+Without `EXE`, the scripts use `build/DAORecomp/DAORecomp.exe`, else the installer's
+build (`build/installer/release/DAORecomp/DAORecomp.exe`).
 
 If a run leaves only the logs and no captures, the game didn't start: check `EXE` and
 the command first.
@@ -43,9 +47,7 @@ so there's no window and the game's HDR output is used as on an HDR display;
 `DAO_WINDOW=1` shows the window instead, and `DAO_TEST_SIZE=WxH` sets the headless
 display's size (default 2560x1440). The Proton is the newest Proton 9 or later in Steam's
 libraries unless `DAO_PROTON=<folder>` says otherwise. Needs `umu-run` and `gamescope`.
-Without `EXE`, the scripts use the installer's build
-(`build/installer/release/DAORecomp/DAORecomp.exe`) when there's no
-`build/DAORecomp/DAORecomp.exe`. A sandbox's `game` is a symlink here
+A sandbox's `game` is a symlink here
 (`ln -s /path/to/game "$DAO_SANDBOX/game"`): remove it with `rm`, never `rm -r`.
 
 ## Input scripts
@@ -87,7 +89,7 @@ DAO_SANDBOX=C:/Sandbox scripts/test/run_sandbox.sh out/walk 100 scripts/test/inp
 ```
 
 `run_sandbox.sh` refuses to start while the game is running and opens the window in the
-background, like `run_game.sh`, but doesn't restore settings or saves: the copy is there
+background (no window on Linux by default), like `run_game.sh`, but doesn't restore settings or saves: the copy is there
 to be changed. It starts the game in the exe's folder, as a shortcut does: with an `EXE`
 copied into the sandbox and mods such as OptiScaler beside it, the logs they write there
 during the run are copied into the output folder too. Remove a
@@ -197,7 +199,7 @@ pack's again from 80 s.
 
 - `skeleton_test.cpp`: PC-to-console bone numbering, preserved palette order,
   omitted finger joints, reduced distant rigs, invalid palettes, failure without
-  partial changes and body models made from the game's for meshes without one. No game
+  partial changes and the PC palette order of the game's nude body models. No game
   files needed; the conversion's own check of models against
   meshes (`CheckSkeletons` in `convert.cpp`) isn't covered. With two arguments (a PC
   `.mmh`, the game's) it converts those instead. From the repo root:

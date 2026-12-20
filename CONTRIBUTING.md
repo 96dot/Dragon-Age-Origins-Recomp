@@ -169,8 +169,8 @@ Most changes can only be judged by running the game. `scripts/test/` has the kit
   `EXTRA="DAO_THREAD_STATS=2"` and read it with `perf_summary.py`; the `VdSwap #`
   lines in `dao.log` count the game's frames, a quick check that it kept running.
   `flicker.py` scores flicker in a frame history (`DAO_FRAME_HISTORY=1`).
-- Runs open their window in the background (`DAO_BACKGROUND=1`), so you can keep using
-  the PC; don't start one while the game is open.
+- Runs open their window in the background (`DAO_BACKGROUND=1`; on Linux, by default, a
+  headless gamescope with no window), so you can keep using the PC; don't start one while the game is open.
 
 What to run depends on the change:
 

@@ -1206,7 +1206,8 @@ Presenter::PaintResult D3D12Presenter::PaintAndPresentImpl(
     ExecuteUIDrawersFromUIThread(ui_draw_context);
   }
 
-  // DAO: encode the HDR source into the scRGB back buffer (dao_presenter.cc).
+  // DAO: encode the HDR source into the back buffer (scRGB, or SDR where scRGB
+  // can't be shown; dao_presenter.cc).
   if (paint_context_.swap_chain_hdr && !hdr_direct) {
     DaoEncodeHdrSource(command_list, back_buffer, swap_chain_back_buffer,
                        swap_chain_back_buffer_rtv,

@@ -110,7 +110,8 @@ These are this project's (MIT, the repository's `LICENSE`), not Xenia's.
   swap), `d3d12_graphics_system.*`,
   `d3d12_render_target_cache.*`, `d3d12_texture_cache.*`,
   `deferred_command_list.*`, `pipeline_cache.*`.
-- UI: `ui/presenter.*`, `ui/d3d12/d3d12_presenter.*` (HDR output and its quality High, scRGB throughout; vsync;
+- UI: `ui/presenter.*`, `ui/d3d12/d3d12_presenter.*` (HDR output and its quality High, scRGB throughout where the window shows scRGB,
+  else SDR-encoded, as under Proton in an X11 window; vsync;
   frame generation: a second image per mailbox slot, handed to the pacer; the swap
   chain through Streamline's proxies, low latency's markers around Present),
   `ui/d3d12/d3d12_provider.*` (Streamline and low latency set up with the device, the

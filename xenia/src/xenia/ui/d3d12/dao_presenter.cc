@@ -154,7 +154,7 @@ bool D3D12Presenter::DaoConnectHdrOutput() {
   paint_context_.hdr_source.Reset();
   paint_context_.ui_layer.Reset();
   if (paint_context_.swap_chain_hdr) {
-    // scRGB where it's shown as such: always on Windows, but not under Proton
+    // scRGB where it's shown as such: normally on Windows, but not under Proton
     // in a desktop window through Wine's X11 driver (ScRgbShownAsReported),
     // nor where scRGB isn't presentable (GNOME offers HDR10 only), where the
     // back buffer would be shown as SDR values: the linear image far too dark,
@@ -173,8 +173,8 @@ bool D3D12Presenter::DaoConnectHdrOutput() {
         SUCCEEDED(
             swap_chain.SetColorSpace1(DXGI_COLOR_SPACE_RGB_FULL_G10_NONE_P709));
     // (vkd3d-proton refuses the SDR colour space for a 16-bit float swap
-    // chain, which its X11 window shows as SDR all the same: ignored. Not
-    // reached on Windows, where scRGB is always shown.)
+    // chain, which its X11 window shows as SDR all the same: ignored. Windows
+    // normally shows scRGB, so this is rarely reached there.)
     if (!paint_context_.swap_chain_scrgb) {
       swap_chain.SetColorSpace1(DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709);
     }
@@ -359,7 +359,7 @@ void D3D12Presenter::DaoEncodeHdrSource(
           ? dao_live::HdrPeakRatio(paper_white)
           : 1.0f,
       // DAO: a gamma from the config the shader can use. A back buffer shown
-      // as SDR takes the SDR image as it is (gamma 1: left encoded).
+      // as SDR takes the shader's SDR-encoded image unchanged (gamma 1).
       paint_context_.swap_chain_scrgb
           ? float(std::clamp(cvars::present_hdr_gamma, 1.0, 3.0))
           : 1.0f,

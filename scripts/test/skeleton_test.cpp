@@ -197,7 +197,7 @@ int main(int argc, char** argv)
         Check(bool(convert::UsePcBodyPalette(twoMeshes, "hm_boo_nud_0.msh")), "body model with two meshes accepted");
         Check(bool(convert::UsePcBodyPalette(body, "c_wolf_0.msh")), "unknown mesh accepted");
 
-        std::cout << "PASS skeleton remapping, omitted fingers, reduced rigs, unknown bones, invalid inputs, bone limit, atomic failure, rigid models, body models made from the game's\n";
+        std::cout << "PASS skeleton remapping, omitted fingers, reduced rigs, unknown bones, invalid inputs, bone limit, atomic failure, rigid models, PC palette order of the game's nude body models\n";
     }
     catch (const std::exception& e)
     {

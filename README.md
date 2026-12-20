@@ -18,7 +18,8 @@ x86-64 Windows program, with a Direct3D 12 renderer based on Xenia's. It adds:
   (the default): faster (the scene is drawn once, single-sampled), edges about as smooth
 - HDR output: on an HDR display the 3D scenes are rendered in HDR (the game's
   tonemapping redone without compressing its highlights), upscaled in HDR;
-  HDR quality High keeps it 16-bit scRGB all the way to the display
+  HDR quality High keeps it 16-bit scRGB all the way to the display (under Proton,
+  see Linux below)
 - 60 fps (the original is locked to 30), or up to 240 or unlimited (experimental)
 - low latency with AMD Radeon Anti-Lag 2 (AMD GPUs) or NVIDIA Reflex (NVIDIA GPUs,
   experimental)
@@ -290,7 +291,9 @@ read with the game closed.)
   Proton, and FSR 4 needs AMD's Windows driver: choose FSR 3.1 in the launcher (XeSS-SR
   and DLSS are untested there). On a Steam Deck, start with the 30 fps frame rate
   (*Configure*).
-  HDR under Proton needs `PROTON_ENABLE_HDR=1` and a window that can show scRGB, as in
+
+  HDR under Proton needs `PROTON_ENABLE_HDR=1` (in the environment when starting the
+  AppImage, or in Steam's launch options: `PROTON_ENABLE_HDR=1 %command%`) and a window that can show scRGB, as in
   gamescope (Steam's Game Mode). A desktop window through Wine's X11 driver (Proton's
   default) can't, nor can GNOME's Wayland (it offers HDR10 only): there the game shows
   its SDR picture even with HDR on (`xenia.log` says so).

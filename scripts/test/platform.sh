@@ -3,7 +3,7 @@
 # (linux/appimage/AppRun).
 #
 # Environment:
-#   DAO_SOUND=1          play the game's sound (muted by default with DAO_MUTE=1: SDL's
+#   DAO_SOUND=1          play the game's sound (otherwise the scripts set DAO_MUTE=1: SDL's
 #                        dummy audio device, which takes the audio at the real rate)
 # Linux environment:
 #   DAO_PROTON=<folder>  the Proton (default: the newest Proton 9 or later in Steam's
@@ -76,6 +76,7 @@ _dao_stop_wine() {
         WINEPREFIX="$WINEPREFIX/pfx" "$PROTONPATH/files/bin/wineserver" -k 2>/dev/null ||
             WINEPREFIX="$WINEPREFIX" "$PROTONPATH/files/bin/wineserver" -k 2>/dev/null
     fi
+    # Up to 10 s, polled every 0.5 s: TERM after 2 s, KILL after 6 s.
     i=0
     while game_running && [ $i -lt 20 ]; do
         [ $i = 4 ] && pkill -i -x 'daorecomp\.exe' 2>/dev/null
@@ -104,7 +105,7 @@ run_exe() {
     if [ -n "$proton" ]; then export PROTONPATH="$proton"; else unset PROTONPATH; fi
     export WINEPREFIX="$data/prefix" GAMEID=umu-0
     export PRESSURE_VESSEL_FILESYSTEMS_RW="${DAO_SHARE:-}"
-    # HDR from Proton's DXGI: off unless asked for.
+    # HDR from Proton's DXGI (off unless asked for): always on in test runs.
     export PROTON_ENABLE_HDR=1 DXVK_HDR=1
     if [ -z "${DAO_WINDOW:-}" ]; then
         command -v gamescope >/dev/null 2>&1 ||
