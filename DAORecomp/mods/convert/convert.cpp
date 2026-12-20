@@ -422,7 +422,8 @@ namespace dao::mods
             size_t reshaped = 0;   // of those, parts the mod had given another shape
         };
 
-        // A part's positions (x, y, z of each vertex's x, y, z, w).
+        // A part's positions (x, y, z of each vertex's x, y, z, w), leaving out any that
+        // aren't finite or are far beyond a head's size (SameShape's grid cells must fit).
         std::vector<std::array<float, 3>> MorphPositions(const gff::Value& part)
         {
             std::vector<std::array<float, 3>> out;
@@ -432,15 +433,18 @@ namespace dao::mods
             for (size_t i = 0; i + 3 < list->items.size(); i += 4)
             {
                 std::array<float, 3> p;
+                bool usable = true;
                 for (size_t c = 0; c < 3; ++c)
                 {
                     const auto& bytes = list->items[i + c].bytes;
                     float v = 0;
                     if (bytes.size() == sizeof(v))
                         memcpy(&v, bytes.data(), sizeof(v));
+                    usable = usable && std::isfinite(v) && std::fabs(v) < 1e6f;
                     p[c] = v;
                 }
-                out.push_back(p);
+                if (usable)
+                    out.push_back(p);
             }
             return out;
         }
@@ -500,7 +504,8 @@ namespace dao::mods
                 const auto name = part.Find(kMorphName);
                 const auto game = std::ranges::find_if(gameParts->items, [&](const gff::Value& other) {
                     const auto* otherName = other.Find(kMorphName);
-                    return name && otherName && otherName->text == name->text && other.Find(kMorphVertices);
+                    return name && otherName && otherName->text == name->text && other.Find(kMorphVertices) &&
+                        other.Find(kMorphVertexCount);
                 });
                 if (game == gameParts->items.end() || game->Find(kMorphVertexCount)->U32() == count->U32())
                     continue;
@@ -931,12 +936,54 @@ namespace dao::mods
                                                                : std::nullopt;
                     const auto gameModel = original ? gff::Read(*original) : std::nullopt;
                     const std::u16string gameMesh = gameModel ? ModelMeshName(*gameModel) : std::u16string();
+                    // A model replacing another game model is numbered as that one, not as the
+                    // mesh's model: it keeps that numbering alone, as before.
+                    const std::string own = Lower(Utf8(job.target.filename()));
+                    if (own != candidate && game_.Has(own))
+                        continue;
                     if (gameModel && gameModel->IsX360() &&
                         Lower(WideToUtf8(std::wstring(gameMesh.begin(), gameMesh.end()))) == mesh)
                         meshModels_.emplace(job.target, candidate);
                 }
+                modFiles_ = std::move(names);
                 // These files are read and counted again when they're converted.
                 readBytes_ = readBefore;
+            }
+
+            // Whether every head model a PC morph names draws one of the game's meshes, which
+            // the mod doesn't replace: the mod's models found by FindMeshModels, or game models
+            // whose mesh isn't in the mod. Only then are the morph's vertices the PC version of
+            // the game's head (a morph for the mod's own head mesh already fits it).
+            bool MorphDrawsGameHeads(const gff::File& morph)
+            {
+                constexpr uint32_t kMorphModels = 23000;
+                const auto* models = morph.root.Find(kMorphModels);
+                if (!models)
+                    return false;
+                for (const auto& item : models->items)
+                {
+                    constexpr size_t kMaxNameLength = 260;
+                    if (item.kind != gff::Value::Kind::String || item.text.empty() || item.text.size() > kMaxNameLength)
+                        continue;
+                    const std::string file = Lower(WideToUtf8(std::wstring(item.text.begin(), item.text.end()))) + ".mmh";
+                    if (modFiles_.contains(file))
+                    {
+                        const bool drawsGameMesh = std::ranges::any_of(meshModels_, [&](const auto& entry) {
+                            return Lower(Utf8(entry.first.filename())) == file;
+                        });
+                        if (!drawsGameMesh)
+                            return false;
+                        continue;
+                    }
+                    const auto original = game_.Has(file) ? game_.ReadFile(file, kMaxGameFileBytes) : std::nullopt;
+                    const auto gameModel = original ? gff::Read(*original) : std::nullopt;
+                    if (!gameModel)
+                        continue;
+                    const std::u16string mesh = ModelMeshName(*gameModel);
+                    if (modFiles_.contains(Lower(WideToUtf8(std::wstring(mesh.begin(), mesh.end())))))
+                        return false;
+                }
+                return true;
             }
 
             // Whether a job's .mmh is for a distant model: a copy made here, or the mod's own.
@@ -1443,6 +1490,9 @@ namespace dao::mods
                                 gameMorph.reset();
                             if (!gameMorph)
                                 ++morphsAlone;
+                            // A morph for the mod's own head mesh fits it as it is.
+                            else if (const auto morph = gff::Read(*data); !morph || !MorphDrawsGameHeads(*morph))
+                                gameMorph.reset();
                         }
                         MorphFix morphFix;
                         if (gameError)
@@ -1636,6 +1686,7 @@ namespace dao::mods
             std::set<std::string> skinned_;   // labels of the files with bones, which can't be left out
             std::map<fs::path, std::string> borrowedRigs_;   // new models' targets, the game models they follow
             std::map<fs::path, std::string> meshModels_;     // models drawing a game mesh: the game's model of it
+            std::set<std::string> modFiles_;                 // the mod's file names, lowercase (FindMeshModels)
             std::vector<PcArchive> archives_;
             std::vector<Job> jobs_;
             std::unordered_map<std::string, size_t> targets_;   // lower-case target -> job

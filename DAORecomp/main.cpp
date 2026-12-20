@@ -536,13 +536,26 @@ int main(int argc, char** argv)
             {
                 std::this_thread::sleep_until(start + std::chrono::seconds(cheats[i].seconds));
                 dao::ui::ToggleCheats();
-                std::this_thread::sleep_for(std::chrono::milliseconds(500));
+                // The menu opens on a game frame, when the game allows it (not in menus,
+                // conversations or loading): up to 5 s.
+                const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+                while (!dao::ui::CheatsOpen() && std::chrono::steady_clock::now() < deadline)
+                    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+                const bool open = dao::ui::CheatsOpen();
                 const int seconds = cheats[i].seconds;
                 for (; i < cheats.size() && cheats[i].seconds == seconds; ++i)
                 {
-                    LOGI("DAO_CHEAT_AT: {} {}", cheats[i].name, cheats[i].value);
-                    dao::ui::cheats::Run(cheats[i].name, cheats[i].value);
+                    if (open)
+                    {
+                        LOGI("DAO_CHEAT_AT: {} {}", cheats[i].name, cheats[i].value);
+                        dao::ui::cheats::Run(cheats[i].name, cheats[i].value);
+                    }
+                    else
+                        LOGW("DAO_CHEAT_AT: the cheats menu didn't open: {} {} not run", cheats[i].name,
+                            cheats[i].value);
                 }
+                if (!open)
+                    continue;
                 std::this_thread::sleep_for(std::chrono::milliseconds(500));
                 dao::ui::ToggleCheats();
             }
