@@ -57,6 +57,11 @@ Files that can't be converted are left out and listed; but a problem with a
 character's model or mesh stops the conversion without changing anything, and a
 skinned mesh replacing a game file needs its PC model (.mmh) in the mod (but
 for the nude bodies, feet and hands, whose models the converter makes from the
-game's own when a mod has only the meshes). The mod's PC files are
+game's own when a mod has only the meshes). Textures larger than 1024x1024
+are made 1024x1024 (the Xbox 360 has 512 MB of memory in all, and a mod full of
+2048x2048 textures can run the game out of it), menu textures excepted. Face
+morphs (.mor) made for the PC's head meshes, whose vertices the 360's are in
+another order, keep the game's face shapes: the mod's textures and models for
+those faces work, its changes to their shape can't. The mod's PC files are
 moved to mods/.originals/<mod folder>/, keeping their paths, so you can undo it
 by moving them back.

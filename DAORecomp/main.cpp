@@ -505,6 +505,50 @@ int main(int argc, char** argv)
         }).detach();
     }
 
+    // DAO_CHEAT_AT=<seconds> <script> [<value>][;...]: runs a debug script at those times
+    // through the cheats menu (opened, the script run, closed), as the PC version's
+    // "runscript <script> <value>" did: for test runs, to travel somewhere or add party
+    // members (say "60 zz_addparty alistair;60 zz_addparty morrigan;90 zz_transition
+    // cam100ar_camp_plains"; the values are those of the game's own debug menus).
+    if (const char* spec = getenv("DAO_CHEAT_AT"))
+    {
+        struct Cheat
+        {
+            int seconds;
+            std::string name, value;
+        };
+        std::vector<Cheat> cheats;
+        std::stringstream list(spec);
+        for (std::string item; std::getline(list, item, ';');)
+        {
+            std::stringstream words(item);
+            Cheat cheat{ -1 };
+            if (words >> cheat.seconds >> cheat.name)
+            {
+                words >> cheat.value;
+                cheats.push_back(std::move(cheat));
+            }
+        }
+        std::thread([cheats = std::move(cheats)] {
+            const auto start = std::chrono::steady_clock::now();
+            // Those at the same time run together, at one opening of the menu.
+            for (size_t i = 0; i < cheats.size();)
+            {
+                std::this_thread::sleep_until(start + std::chrono::seconds(cheats[i].seconds));
+                dao::ui::ToggleCheats();
+                std::this_thread::sleep_for(std::chrono::milliseconds(500));
+                const int seconds = cheats[i].seconds;
+                for (; i < cheats.size() && cheats[i].seconds == seconds; ++i)
+                {
+                    LOGI("DAO_CHEAT_AT: {} {}", cheats[i].name, cheats[i].value);
+                    dao::ui::cheats::Run(cheats[i].name, cheats[i].value);
+                }
+                std::this_thread::sleep_for(std::chrono::milliseconds(500));
+                dao::ui::ToggleCheats();
+            }
+        }).detach();
+    }
+
     // DAO_FRAME_HISTORY_SAVE_AT=<seconds>[,<seconds>...]: saves the frame history at those
     // times, as F12 does (with DAO_FRAME_HISTORY, for test runs, whose window isn't focused).
     const char* saveAt = getenv("DAO_FRAME_HISTORY_SAVE_AT");

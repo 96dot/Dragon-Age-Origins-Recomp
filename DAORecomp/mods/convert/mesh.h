@@ -44,4 +44,12 @@ namespace dao::mods::convert
     // The model is unchanged after an error.
     std::optional<std::string> ConvertSkeleton(gff::File& model, const gff::File& gameModel,
         bool distant = false);
+
+    // A model drawing one of the game's own meshes (one the mod doesn't have, such as a
+    // head model with a new material) needs that mesh's palette order: the 360 mesh's
+    // vertices index its game model's palettes, which order the same bones differently
+    // from the PC's. After ConvertSkeleton against that game model, each of the model's
+    // palettes takes the order of the game model's palette of the same name. An error
+    // message (and the model unchanged) if one has other bones or no such palette.
+    std::optional<std::string> UseGameMeshPalettes(gff::File& model, const gff::File& meshModel);
 }

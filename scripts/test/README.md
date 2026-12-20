@@ -96,6 +96,12 @@ during the run are copied into the output folder too. Remove a
 sandbox's `game` junction with `rmdir`, never `rm -r`, which deletes the real game files
 through it.
 
+`DAO_CHEAT_AT="60 zz_addparty alistair;60 zz_addparty morrigan;90 zz_transition
+cam100ar_camp_plains"` (in the environment, not `EXTRA`, which splits it at its spaces) runs the game's debug scripts at those times through the cheats
+menu, as the PC version's `runscript` did: to add party members or travel somewhere in a
+test run (scripts at the same time run at one opening of the menu). More than three
+party members opens the party picker, which `RIGHT`, `A`, `B` in the input script accept.
+
 ## Flicker and motion
 
 For temporal-upscaling artifacts, `xenia.dao_upscale_ui=false` shows the
