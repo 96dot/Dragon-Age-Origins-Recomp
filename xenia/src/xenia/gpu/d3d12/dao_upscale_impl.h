@@ -119,6 +119,11 @@ class HashSet {
 // same in the disc's executable and Title Update 6's.
 constexpr uint64_t kTonemapPixelShader = 0x20BA772900FB8AA3;
 
+// The full-screen copy of a resolved image the game draws, without its scene,
+// in the frame it spends at a camera cut in a conversation (the image the
+// frame before saved; see DaoUpscalerImpl::saved_image_).
+constexpr uint64_t kRedrawPixelShader = 0x476AF5C833CE640C;
+
 // dao_upscale_composite.cs's dao_mode values.
 enum CompositeMode : uint32_t {
   kCompositeSdr,
@@ -883,6 +888,29 @@ class DaoUpscalerImpl {
   // scene at the render size): the last image shown is shown again instead
   // (issue #13).
   uint32_t frame_resolves_ = 0;
+  // A frame that only draws again the image the last one saved shows the
+  // last image too. At a camera cut in a conversation, the game spends a
+  // frame without its scene: it copies the image the last frame saved
+  // (saved_image_; kRedrawPixelShader, with the subtitles drawn in it) back
+  // over the screen and swaps, again the console's last frame. Not upscaled,
+  // that frame flashed like the one without resolves (issue #13).
+  // The image the last frame saved: the resolve just before its front
+  // buffer's, when nothing was drawn between them or after it, so the same
+  // picture (its guest address, RB_COPY_DEST_BASE; 0: none).
+  uint32_t saved_image_ = 0;
+  // This frame's draws writing color, and those since its last resolve.
+  uint32_t frame_color_draws_ = 0;
+  uint32_t color_draws_since_resolve_ = 0;
+  // This frame's last resolve, and the one before it if nothing was drawn
+  // between them (guest addresses; 0: none).
+  uint32_t last_resolve_ = 0;
+  uint32_t resolve_before_last_ = 0;
+  // A draw this frame copied saved_image_ with kRedrawPixelShader.
+  bool frame_redraws_saved_image_ = false;
+  // Redrawn frames shown as the last image in a row (at most
+  // kMaxRedrawsRepeated).
+  static constexpr uint32_t kMaxRedrawsRepeated = 2;
+  uint32_t redraws_repeated_ = 0;
   struct LastOutput {
     bool valid = false;
     ID3D12Resource* output = nullptr;

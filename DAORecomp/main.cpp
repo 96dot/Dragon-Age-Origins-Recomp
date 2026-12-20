@@ -211,6 +211,21 @@ static void ToggleTexturePacks(const char* by)
     LOGI("Texture packs: {} ({})", !show ? "shown" : "the game's own textures", by);
 }
 
+// Times in seconds from a test variable's value: "<seconds>[,<seconds>...]".
+static std::vector<int> ParseSecondsList(const char* spec)
+{
+    std::vector<int> times;
+    for (const char* at = spec; *at;)
+    {
+        char* end;
+        const long seconds = strtol(at, &end, 10);
+        if (end != at)
+            times.push_back(int(seconds));
+        at = *end == ',' ? end + 1 : end + strlen(end);
+    }
+    return times;
+}
+
 int main(int argc, char** argv)
 {
     // DLLs loaded by name (FidelityFX's and the optional dxcompiler/dxilconv, next to
@@ -480,21 +495,29 @@ int main(int argc, char** argv)
     // each switching (for test runs, whose window isn't focused).
     if (const char* spec = getenv("DAO_TEXTURE_PACKS_TOGGLE_AT"))
     {
-        std::vector<int> times;
-        for (const char* at = spec; *at;)
-        {
-            char* end;
-            const long seconds = strtol(at, &end, 10);
-            if (end != at)
-                times.push_back(int(seconds));
-            at = *end == ',' ? end + 1 : end + strlen(end);
-        }
-        std::thread([times] {
+        std::thread([times = ParseSecondsList(spec)] {
             const auto start = std::chrono::steady_clock::now();
             for (const int seconds : times)
             {
                 std::this_thread::sleep_until(start + std::chrono::seconds(seconds));
                 ToggleTexturePacks("DAO_TEXTURE_PACKS_TOGGLE_AT");
+            }
+        }).detach();
+    }
+
+    // DAO_FRAME_HISTORY_SAVE_AT=<seconds>[,<seconds>...]: saves the frame history at those
+    // times, as F12 does (with DAO_FRAME_HISTORY, for test runs, whose window isn't focused).
+    const char* saveAt = getenv("DAO_FRAME_HISTORY_SAVE_AT");
+    if (saveAt && !frameHistory)
+        LOGW("DAO_FRAME_HISTORY_SAVE_AT needs DAO_FRAME_HISTORY=1: ignored");
+    if (saveAt && frameHistory)
+    {
+        std::thread([times = ParseSecondsList(saveAt)] {
+            const auto start = std::chrono::steady_clock::now();
+            for (const int seconds : times)
+            {
+                std::this_thread::sleep_until(start + std::chrono::seconds(seconds));
+                dao::gpu::SaveFrameHistory();
             }
         }).detach();
     }

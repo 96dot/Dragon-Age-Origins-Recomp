@@ -158,7 +158,10 @@ namespace dao::gpu
         if (frames.empty())
             return;
         std::thread([frames = std::move(frames), width, height] {
-            const auto dir = s_userRoot / "history" / fmt::format("{}", std::time(nullptr));
+            // (Numbered: two saves in the same second, F12 and DAO_FRAME_HISTORY_SAVE_AT, get
+            // folders of their own.)
+            static std::atomic<uint32_t> s_saves{ 0 };
+            const auto dir = s_userRoot / "history" / fmt::format("{}_{}", std::time(nullptr), s_saves++);
             std::filesystem::create_directories(dir);
             for (size_t i = 0; i < frames.size(); i++)
                 Save(dir / fmt::format("{:03}_swap{}.png", i, frames[i]->swap), *frames[i], width, height);

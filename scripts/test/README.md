@@ -112,9 +112,16 @@ The one-frame GPU trace (`DAO_GPU_FRAME_TRACE=<swap number>`) includes the depth
 test, vertex XY format and clipping state to distinguish those draws.
 
 `flicker.py <dir>...` scores flicker in consecutive frames: a frame history
-(`DAO_FRAME_HISTORY=1`, F12 saves the last 180 frames) or captures taken every frame.
-Compare the ratio against the same walk with the effect off (`walk.txt` gives the same
-walk each time); it also lists the frames and blocks most like a one-frame flash.
+(`DAO_FRAME_HISTORY=1`, F12 saves the last 180 frames to `userdata/history/<time>_<n>/`) or
+captures taken every frame. Compare the ratio against the same walk with the effect off
+(`walk.txt` gives the same walk each time); it also lists the frames and blocks most like
+a one-frame flash. Test runs can't press F12:
+`EXTRA="DAO_FRAME_HISTORY=1 DAO_FRAME_HISTORY_SAVE_AT=300,306,312"` saves the history at
+those seconds instead (`run_game.sh` leaves `userdata/history` where it is, with folders
+from earlier runs: move it into the output folder after each run).
+The frame history's own flicker check (`userdata/flicker/`) may not flag a frame that
+only loses the depth of field's blur (issue #13, at a camera cut in `new_game.txt`'s
+conversation): look for a frame much sharper than both its neighbours instead.
 
 ## Depth of field
 
