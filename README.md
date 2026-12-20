@@ -358,8 +358,11 @@ first time the Mods page opens it explains this (`mods_warning_seen` in the
 *Options → Graphics → Manage mods* closes it and opens the launcher's Mods page.
 
 A skinned PC mesh (`.msh`) that replaces a game file needs its PC model (`.mmh`) in
-the same mod: if a body mod ships only its meshes, add the original PC model, or the
-conversion stops. The converter matches a model's bones by name to the game's Xbox 360
+the same mod, or the conversion stops. The playable races' nude bodies, feet and hands
+(`hm_arm_nud_0.msh` and the like) are the exception: body mods such as NBaio often ship
+only those meshes, since the PC game has the models, so the converter makes the model
+from the game's own, in the PC model's bone order. A mod's own model of that name is
+used instead. The converter matches a model's bones by name to the game's Xbox 360
 model of the same name. A problem with a skinned model or mesh stops the conversion
 without changing the mod's files. A skinned model with a new name takes its numbers from
 the game's nude body of its race (the `hf_`, `hm_`, `ef_`, `em_`, `df_`, `dm_` or `qm_`

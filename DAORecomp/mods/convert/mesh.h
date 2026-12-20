@@ -27,6 +27,15 @@ namespace dao::mods::convert
     // Whether a model has every bone of another, by name.
     bool HasBonesOf(const gff::File& model, const gff::File& other);
 
+    // The PC version's model of a playable race's nude body part, for its mesh's file
+    // name (hm_arm_nud_0.msh: hm_arm_nuda_0.mmh); nothing for other meshes.
+    std::optional<std::string> PcBodyModel(std::string_view meshFile);
+
+    // Gives the game's Xbox 360 model of such a body part the palette order of the PC
+    // version's, whose vertices a PC mesh of that name indexes (body mods often ship the
+    // mesh alone). Its bones keep the 360's numbers. An error message if it can't.
+    std::optional<std::string> UsePcBodyPalette(gff::File& gameModel, std::string_view meshFile);
+
     // Shared character skeletons are indexed differently on PC and Xbox 360.
     // Keep the mod's per-mesh palette order (its vertex indices refer to it), but
     // resolve its entries and node indices by bone name against the game model.

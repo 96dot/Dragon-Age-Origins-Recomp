@@ -291,6 +291,7 @@ namespace dao::mods
         {
             Texture,   // a .dds, converted to .xds
             Other,     // converted if it's a PC GFF file, else copied as it is
+            BodyModel, // a body mesh's PC model, which the mod lacks, made from the game's (AddBodyModels)
         };
 
         struct Job
@@ -304,6 +305,7 @@ namespace dao::mods
             TextureOptions texture;
             bool distant = false;   // a copy for distant models
             fs::path temp;          // converted, in the work folder
+            std::string mesh;       // a BodyModel's mesh file name (lower case)
         };
 
         // Animation curves (CURV, in dialogs' and cutscenes' animations): the PC's have
@@ -476,6 +478,9 @@ namespace dao::mods
                     result_.problems.push_back("It has no files in the PC version's formats.");
                     return;
                 }
+                AddBodyModels();
+                if (Stopped())
+                    return;
                 MarkNormalMaps();
                 AddDistantCopies();
                 if (Stopped() || !CheckSkeletons() || !ConvertAll())
@@ -783,6 +788,91 @@ namespace dao::mods
                 return true;
             }
 
+            // Body mods often ship a playable race's nude body meshes without their models, which
+            // the PC game has: their vertices index the PC model's palette. Such a mesh gets its
+            // model made from the game's (MakeBodyModel), unless the mod has one of that name.
+            void AddBodyModels()
+            {
+                const auto readBefore = readBytes_;
+                std::set<std::string> names;   // the mod's file names
+                for (const Job& job : jobs_)
+                    names.insert(Lower(Utf8(job.target.filename())));
+                const size_t count = jobs_.size();
+                size_t added = 0;
+                for (size_t i = 0; i < count; ++i)
+                {
+                    if (Stopped())
+                        return;
+                    const std::string mesh = Lower(Utf8(jobs_[i].target.filename()));
+                    const auto model = PcBodyModel(mesh);
+                    if (!model || names.contains(*model) || !game_.Has(*model))
+                        continue;
+                    // Only a PC mesh with bones: one already in the 360's format keeps the game's model.
+                    const auto data = Load(jobs_[i]);
+                    const auto file = data && IsPcGff(*data) ? gff::Read(*data) : std::nullopt;
+                    if (!file || !IsSkinned(*file))
+                        continue;
+                    Job job{ Kind::BodyModel, jobs_[i].source, jobs_[i].archive, jobs_[i].entry,
+                        fmt::format("{} (its model)", jobs_[i].label), jobs_[i].target.parent_path() / FromUtf8(*model) };
+                    job.mesh = mesh;
+                    names.insert(*model);
+                    const size_t before = jobs_.size();
+                    AddJob(std::move(job));
+                    added += jobs_.size() - before;
+                }
+                // These files are read and counted again when they're converted.
+                readBytes_ = readBefore;
+                if (added)
+                    result_.notes.push_back(fmt::format("{} body mesh{} came without {} PC model{}, which the PC game "
+                        "has: made {} from the game's own.", added, added == 1 ? "" : "es", added == 1 ? "its" : "their",
+                        added == 1 ? "" : "s", added == 1 ? "it" : "them"));
+            }
+
+            // A BodyModel job's model: the game's model of its mesh, with the PC model's palette
+            // order. Its bones keep the 360's numbers, which ConvertSkeleton matches by name.
+            std::optional<gff::File> MakeBodyModel(const Job& job, std::optional<std::string>& error)
+            {
+                const auto name = PcBodyModel(job.mesh);
+                const auto original = name ? game_.ReadFile(*name, kMaxGameFileBytes) : std::nullopt;
+                auto model = original ? gff::Read(*original) : std::nullopt;
+                if (!model || !model->IsX360())
+                {
+                    error = "the game's copy of this model can't be read; check the game's files";
+                    return std::nullopt;
+                }
+                if (auto problem = UsePcBodyPalette(*model, job.mesh))
+                {
+                    error = *problem;
+                    return std::nullopt;
+                }
+                return model;
+            }
+
+            // A BodyModel job's file: its model, numbered as the game model it replaces (a
+            // distant one's, for a copy).
+            std::variant<std::vector<uint8_t>, std::string> ConvertBodyModel(const Job& job)
+            {
+                try
+                {
+                    std::optional<std::string> error;
+                    auto model = MakeBodyModel(job, error);
+                    std::optional<gff::File> reference;
+                    if (model)
+                        reference = GameModel(job, error);
+                    if (!error && !reference)
+                        error = "the game has no model of this name";
+                    if (!error)
+                        error = ConvertSkeleton(*model, *reference, IsDistant(job));
+                    if (error)
+                        return *error;
+                    return gff::WriteX360(*model, model->templates);
+                }
+                catch (const std::exception&)
+                {
+                    return std::string("it can't be made");
+                }
+            }
+
             // A job's name in messages (a copy shares its original's label).
             static std::string Named(const Job& job)
             {
@@ -804,8 +894,17 @@ namespace dao::mods
                         return false;
                     if (Lower(Utf8(job.target.extension())) != ".mmh")
                         continue;
-                    const auto data = Load(job);
-                    auto model = data && IsPcGff(*data) ? gff::Read(*data) : std::nullopt;
+                    std::optional<std::string> error;
+                    std::optional<gff::File> model;
+                    if (job.kind == Kind::BodyModel)
+                        model = MakeBodyModel(job, error);
+                    else if (const auto data = Load(job); data && IsPcGff(*data))
+                        model = gff::Read(*data);
+                    if (error)
+                    {
+                        result_.problems.push_back(fmt::format("{}: {}. No files were changed.", Named(job), *error));
+                        return false;
+                    }
                     if (!model)
                         continue;
                     const bool rigged = HasSkeleton(*model);
@@ -817,7 +916,6 @@ namespace dao::mods
                             modelMeshes[Lower(WideToUtf8(std::wstring(meshName.begin(), meshName.end())))] |= rigged;
                         modelMeshes[Lower(Utf8(job.target.stem())) + ".msh"] |= rigged;
                     }
-                    std::optional<std::string> error;
                     auto reference = GameModel(job, error);
                     if (!reference && !error && rigged && BorrowRig(job, *model))
                     {
@@ -1034,7 +1132,7 @@ namespace dao::mods
                         return false;
                     if (failed.contains(job.label))
                         continue;
-                    const auto data = Load(job);
+                    const auto data = job.kind == Kind::BodyModel ? std::optional<std::vector<uint8_t>>() : Load(job);
                     if (tooMuch_)
                     {
                         result_.problems.push_back(fmt::format("It unpacks to more than {} GB, more than a mod "
@@ -1043,7 +1141,9 @@ namespace dao::mods
                         return false;
                     }
                     std::variant<std::vector<uint8_t>, std::string> converted;
-                    if (!data)
+                    if (job.kind == Kind::BodyModel)
+                        converted = ConvertBodyModel(job);
+                    else if (!data)
                         converted = std::string("it can't be read");
                     else if (job.kind == Kind::Texture)
                         converted = ConvertTexture(*data, job.texture);

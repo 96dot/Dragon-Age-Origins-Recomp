@@ -53,6 +53,33 @@ static gff::File Rig(bool pc)
     return file;
 }
 
+// A console model with these bones (numbered in this order) and one skinned mesh.
+static gff::File ConsoleBody(std::initializer_list<const char16_t*> names)
+{
+    gff::File file;
+    file.root.kind = gff::Value::Kind::Struct;
+    file.root.At(6256) = Number(uint32_t(names.size()));
+    gff::Value nodes;
+    nodes.kind = gff::Value::Kind::List;
+    uint32_t index = 0;
+    for (const char16_t* name : names)
+    {
+        gff::Value node;
+        node.kind = gff::Value::Kind::Struct;
+        node.At(6000).kind = gff::Value::Kind::String;
+        node.At(6000).text = name;
+        node.At(6254) = Number(index++);
+        nodes.items.push_back(std::move(node));
+    }
+    gff::Value mesh;
+    mesh.kind = gff::Value::Kind::Struct;
+    mesh.At(6255).kind = gff::Value::Kind::List;
+    mesh.At(6255).items.push_back(Number(0));
+    nodes.items.push_back(std::move(mesh));
+    file.root.At(6999) = std::move(nodes);
+    return file;
+}
+
 static gff::File Load(const char* path)
 {
     std::ifstream stream(path, std::ios::binary);
@@ -145,7 +172,32 @@ int main(int argc, char** argv)
         Check(bool(convert::ConvertSkeleton(detailed, reduced)), "detail conversion silently lost a weighted joint");
         Check(!convert::ConvertSkeleton(detailed, reduced, true), "distant ancestor mapping rejected");
         Check(detailed.root.At(6999).items.back().At(6255).items[0].U32() == 0, "distant finger not folded into wrist");
-        std::cout << "PASS skeleton remapping, omitted fingers, reduced rigs, unknown bones, invalid inputs, bone limit, atomic failure, rigid models\n";
+        // A body mesh without its PC model: the game's model takes the PC palette order.
+        Check(convert::PcBodyModel("HM_BOO_NUD_0.MSH") == "hm_boo_nuda_0.mmh", "body mesh's model not found");
+        Check(!convert::PcBodyModel("hm_boo_nud_2.msh") && !convert::PcBodyModel("hm_arm_nuda_0.mmh"),
+            "a model made for a mesh that isn't a full-detail nude body");
+        auto body = ConsoleBody({u"LeftToe", u"LeftAnkle", u"LeftHipTwist1", u"LeftHip", u"LeftKnee", u"RightToe",
+            u"RightAnkle", u"RightHipTwist1", u"RightHip", u"RightKnee"});
+        Check(!convert::UsePcBodyPalette(body, "hm_boo_nud_0.msh"), "body palette rejected");
+        const auto& bodyPalette = body.root.At(6999).items.back().At(6255).items;
+        const uint32_t pcOrder[] = {9, 8, 7, 6, 5, 4, 3, 2, 1, 0};
+        Check(bodyPalette.size() == std::size(pcOrder), "body palette has the wrong size");
+        for (size_t i = 0; i < bodyPalette.size(); ++i)
+            Check(bodyPalette[i].U32() == pcOrder[i], "body palette not in the PC order");
+        Check(body.root.At(6999).items[0].At(6254).U32() == 0, "body model's bone numbers changed");
+        auto converted = body;
+        Check(!convert::ConvertSkeleton(converted, body), "made body model doesn't convert");
+        for (size_t i = 0; i < bodyPalette.size(); ++i)
+            Check(converted.root.At(6999).items.back().At(6255).items[i].U32() == pcOrder[i],
+                "made body model changed by conversion");
+        auto missing = ConsoleBody({u"LeftToe", u"LeftAnkle"});
+        Check(bool(convert::UsePcBodyPalette(missing, "hm_boo_nud_0.msh")), "body model missing bones accepted");
+        auto twoMeshes = ConsoleBody({u"LeftToe"});
+        twoMeshes.root.At(6999).items.push_back(twoMeshes.root.At(6999).items.back());
+        Check(bool(convert::UsePcBodyPalette(twoMeshes, "hm_boo_nud_0.msh")), "body model with two meshes accepted");
+        Check(bool(convert::UsePcBodyPalette(body, "c_wolf_0.msh")), "unknown mesh accepted");
+
+        std::cout << "PASS skeleton remapping, omitted fingers, reduced rigs, unknown bones, invalid inputs, bone limit, atomic failure, rigid models, body models made from the game's\n";
     }
     catch (const std::exception& e)
     {

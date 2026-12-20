@@ -188,7 +188,11 @@ recipes) is in [porting-playbook.md](porting-playbook.md).
     differently. Palette order stays (vertices index it); its bones and the nodes'
     indices are matched by name to the game's model. Ring and little fingers use the
     360's middle-finger joints; on distant models, omitted joints fold into their nearest
-    retained parent. A skinned `.msh` replacing a game file needs its PC `.mmh`. Of the
+    retained parent. A skinned `.msh` replacing a game file needs its PC `.mmh`, but the
+    playable races' nude body parts (`<race>_{arm,boo,glv}_nud_0.msh`), which body mods
+    ship alone since the PC game has their models: their model is the game's `_0` with
+    the PC model's palette order (a table in `skeleton.cpp`, from the PC game's
+    `modelhierarchies.erf`), then matched like a mod's own. Of the
     game's models, 98% of the playable races' `_0` and nearly all their `_2`/`_3` share
     their detail level's numbering, including every `<race>_arm_nuda_N`, so a new model
     with all of a rig's bones takes that body's. Some game models are numbered differently

@@ -196,14 +196,23 @@ pack's again from 80 s.
 ## Content
 
 - `skeleton_test.cpp`: PC-to-console bone numbering, preserved palette order,
-  omitted finger joints, reduced distant rigs, invalid palettes and failure without
-  partial changes. No game files needed; the conversion's own check of models against
+  omitted finger joints, reduced distant rigs, invalid palettes, failure without
+  partial changes and body models made from the game's for meshes without one. No game
+  files needed; the conversion's own check of models against
   meshes (`CheckSkeletons` in `convert.cpp`) isn't covered. With two arguments (a PC
   `.mmh`, the game's) it converts those instead. From the repo root:
 
   ```
   mkdir build\skeleton_test
   scripts\env.cmd clang-cl /nologo /std:c++20 /EHsc /DDAO_LAUNCHER_ONLY /DNOMINMAX /DWIN32_LEAN_AND_MEAN /DFMT_HEADER_ONLY /IDAORecomp /Itools\XenonRecomp\XenonUtils /Itools\xenia-canary\third_party\fmt\include scripts\test\skeleton_test.cpp DAORecomp\mods\convert\skeleton.cpp DAORecomp\mods\convert\gff.cpp /Fobuild\skeleton_test\ /Febuild\skeleton_test\test.exe && build\skeleton_test\test.exe
+  ```
+
+  On Linux, with the installer's toolchain and the Wine of the Proton the tests use:
+
+  ```
+  mkdir -p build/skeleton_test
+  tools/llvm/bin/clang-cl -winsysroot tools/winsysroot -fuse-ld=lld /nologo /std:c++20 /EHsc /DDAO_LAUNCHER_ONLY /DNOMINMAX /DWIN32_LEAN_AND_MEAN /DFMT_HEADER_ONLY /IDAORecomp /Itools/XenonRecomp/XenonUtils /Itools/xenia-canary/third_party/fmt/include scripts/test/skeleton_test.cpp DAORecomp/mods/convert/skeleton.cpp DAORecomp/mods/convert/gff.cpp /Fobuild/skeleton_test/ /Febuild/skeleton_test/test.exe
+  WINEPREFIX=~/.local/share/DAORecomp/prefix/pfx "<Proton folder>/files/bin/wine" build/skeleton_test/test.exe
   ```
 
 - `convert_regress.py <work dir> <PC mod>=<earlier conversion>...`: converts copies of PC
