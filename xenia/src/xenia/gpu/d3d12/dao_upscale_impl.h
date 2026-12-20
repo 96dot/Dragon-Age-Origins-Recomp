@@ -907,6 +907,9 @@ class DaoUpscalerImpl {
   uint32_t resolve_before_last_ = 0;
   // A draw this frame copied saved_image_ with kRedrawPixelShader.
   bool frame_redraws_saved_image_ = false;
+  // Such frames shown as the last image in a row, up to kMaxRedrawsRepeated.
+  static constexpr uint32_t kMaxRedrawsRepeated = 2;
+  uint32_t redraws_repeated_ = 0;
   struct LastOutput {
     bool valid = false;
     ID3D12Resource* output = nullptr;

@@ -3,7 +3,7 @@
 // records every presented frame (half resolution) into a ~3 s ring, and flags a
 // frame that differs from both neighbours while they match each other - a
 // single-frame flicker - saving the three frames to userdata/flicker/.
-// SaveFrameHistory (F12) writes the whole ring to userdata/history/<time>/.
+// SaveFrameHistory (F12) writes the whole ring to userdata/history/<time>_<n>/.
 
 namespace dao::gpu
 {

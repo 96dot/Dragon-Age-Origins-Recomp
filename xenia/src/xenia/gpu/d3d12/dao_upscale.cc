@@ -899,8 +899,12 @@ ID3D12Resource* DaoUpscalerImpl::OnSwap(
   // follows the last one drawn.
   // Or the frame only drew the last frame's saved image again (see
   // saved_image_), then resolved it to the front buffer.
+  // (The game spends one such frame at a cut; a few in a row at most, in
+  // case a fade were drawn with the same copy: it would freeze.)
   const bool redrawn = frame_redraws_saved_image_ && frame_color_draws_ == 1 &&
-                       frame_resolves_ == 1 && !color_draws_since_resolve_;
+                       frame_resolves_ == 1 && !color_draws_since_resolve_ &&
+                       redraws_repeated_ < kMaxRedrawsRepeated;
+  redraws_repeated_ = redrawn ? redraws_repeated_ + 1 : 0;
   const LastOutput& last = last_output_;
   const bool repeat =
       (!frame_resolves_ || redrawn) && last.valid &&
