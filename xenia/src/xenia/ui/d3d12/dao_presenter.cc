@@ -172,6 +172,9 @@ bool D3D12Presenter::DaoConnectHdrOutput() {
         ScRgbShownAsReported() &&
         SUCCEEDED(
             swap_chain.SetColorSpace1(DXGI_COLOR_SPACE_RGB_FULL_G10_NONE_P709));
+    // (vkd3d-proton refuses the SDR colour space for a 16-bit float swap
+    // chain, which its X11 window shows as SDR all the same: ignored. Not
+    // reached on Windows, where scRGB is always shown.)
     if (!paint_context_.swap_chain_scrgb) {
       swap_chain.SetColorSpace1(DXGI_COLOR_SPACE_RGB_FULL_G22_NONE_P709);
     }
