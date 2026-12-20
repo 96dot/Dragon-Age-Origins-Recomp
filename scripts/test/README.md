@@ -96,11 +96,19 @@ during the run are copied into the output folder too. Remove a
 sandbox's `game` junction with `rmdir`, never `rm -r`, which deletes the real game files
 through it.
 
-`DAO_CHEAT_AT="60 zz_addparty alistair;60 zz_addparty morrigan;90 zz_transition
-cam100ar_camp_plains"` (in the environment, not `EXTRA`, which splits it at its spaces) runs the game's debug scripts at those times through the cheats
-menu, as the PC version's `runscript` did: to add party members or travel somewhere in a
-test run (scripts at the same time run at one opening of the menu). More than three
-party members opens the party picker, which `RIGHT`, `A`, `B` in the input script accept.
+`DAO_CHEAT_AT` runs the game's debug scripts at set times through the cheats menu, as the
+PC version's `runscript` did: to add party members or travel somewhere in a test run. Set
+it in the environment, not in `EXTRA`, which splits it at its spaces:
+
+```sh
+DAO_CHEAT_AT="60 zz_addparty alistair;60 zz_addparty morrigan;90 zz_transition cam100ar_camp_plains" \
+    DAO_SANDBOX=C:/Sandbox scripts/test/run_sandbox.sh out/camp 180 my_walk.txt
+```
+
+Scripts at the same time run at one opening of the menu; one whose time comes while the
+menu can't open (a menu, conversation or loading screen) is skipped with a warning in
+`dao.log`. Adding more than three party members opens the party picker (seen in issue
+#17's test runs), which `RIGHT`, `A`, `B` in the input script accept.
 
 ## Flicker and motion
 
@@ -212,7 +220,8 @@ pack's again from 80 s.
 
 - `skeleton_test.cpp`: PC-to-console bone numbering, preserved palette order,
   omitted finger joints, reduced distant rigs, invalid palettes, failure without
-  partial changes and the PC palette order of the game's nude body models. No game
+  partial changes, the PC palette order of the game's nude body models and the palette
+  order of a model drawing one of the game's meshes. No game
   files needed; the conversion's own check of models against
   meshes (`CheckSkeletons` in `convert.cpp`) isn't covered. With two arguments (a PC
   `.mmh`, the game's) it converts those instead. From the repo root:

@@ -414,7 +414,7 @@ namespace dao::mods::convert
             if (auto* palette = node.Find(kBonePalette))
             {
                 const gff::Value& game = *gamePalettes.at(Name(node));
-                // The model's own entries (its type), in the game's order.
+                // The model's own palette entries, reordered to the game's order.
                 for (size_t i = 0; i < palette->items.size(); ++i)
                     palette->items[i].SetU32(game.items[i].U32());
             }

@@ -37,10 +37,12 @@ namespace dao::mods
         // The longest side a mod's texture keeps. PC mods often have 2048 or 4096
         // textures, where the game's characters have 512 ones; the 360 has 512 MB for
         // everything, and a party of companions with 2048 faces (issue #17: 220 MB)
-        // runs it out of memory and crashes it. Bigger textures lose their largest
+        // can run it out of memory and crash it. Bigger textures lose their largest
         // mip levels (the smaller ones are in the file). Menu atlas pages keep their
         // size: their layouts place pictures in their texels.
         constexpr uint32_t kMaxTextureSide = 1024;
+        // The longest file name read from a mod's or the game's GFF files.
+        constexpr size_t kMaxNameLength = 260;
         // Where conversions work (under mods/, hidden): a folder each, holding the PC
         // packages unpacked and the converted files until they're put in place.
         constexpr char kWorkFolder[] = ".converting";
@@ -411,10 +413,19 @@ namespace dao::mods
         // and 2,282), so a PC morph's positions fit no 360 mesh: the game shows the plain
         // head without its face (issue #17).
         constexpr gff::Fourcc kMorph = { 'M', 'O', 'R', 'P' };
-        constexpr uint32_t kMorphName = 2, kMorphParts = 23002, kMorphVertexCount = 8013, kMorphVertices = 8024;
+        // GFF labels: the morph's head models (names, no extension), its parts, and each
+        // part's name, vertex count and positions.
+        constexpr uint32_t kMorphModels = 23000, kMorphParts = 23002;
+        constexpr uint32_t kMorphName = 2, kMorphVertexCount = 8013, kMorphVertices = 8024;
         // Positions closer than this are the same (the PC's and the 360's are the same
         // numbers where the shape is the same).
         constexpr float kSameShapeMeters = 0.0005f;
+
+        // A name from a GFF file (UTF-16), lowercase UTF-8.
+        std::string LowerName(std::u16string_view name)
+        {
+            return Lower(WideToUtf8(std::wstring(name.begin(), name.end())));
+        }
 
         struct MorphFix
         {
@@ -422,8 +433,9 @@ namespace dao::mods
             size_t reshaped = 0;   // of those, parts the mod had given another shape
         };
 
-        // A part's positions (x, y, z of each vertex's x, y, z, w), leaving out any that
-        // aren't finite or are far beyond a head's size (SameShape's grid cells must fit).
+        // A part's positions: each vertex is four floats (x, y, z, w), of which x, y, z.
+        // Leaves out any that aren't finite or are far beyond a head's size (SameShape's
+        // grid cells must fit).
         std::vector<std::array<float, 3>> MorphPositions(const gff::Value& part)
         {
             std::vector<std::array<float, 3>> out;
@@ -895,9 +907,9 @@ namespace dao::mods
                 return model;
             }
 
-            // Models (not copies made here) drawing one of the game's meshes, which the mod
-            // doesn't have: the game's model of that mesh, named as the game names them
-            // (hm_uhm_bas_0.msh: hm_uhm_basa_0.mmh), and checked to draw it.
+            // The mod's own models (not the distant copies made here) drawing one of the
+            // game's meshes, which the mod doesn't have: the game's model of that mesh, named
+            // as the game names them (hm_uhm_bas_0.msh: hm_uhm_basa_0.mmh), checked to draw it.
             void FindMeshModels()
             {
                 const auto readBefore = readBytes_;
@@ -921,11 +933,10 @@ namespace dao::mods
                     const auto model = data && IsPcGff(*data) ? gff::Read(*data) : std::nullopt;
                     if (!model || !HasSkeleton(*model))
                         continue;
-                    constexpr size_t kMaxNameLength = 260;
                     const std::u16string meshName = ModelMeshName(*model);
                     if (meshName.empty() || meshName.size() > kMaxNameLength)
                         continue;
-                    const std::string mesh = Lower(WideToUtf8(std::wstring(meshName.begin(), meshName.end())));
+                    const std::string mesh = LowerName(meshName);
                     // name_<level>.msh -> namea_<level>.mmh
                     const size_t level = mesh.rfind('_');
                     if (names.contains(mesh) || !game_.Has(mesh) || !mesh.ends_with(".msh") || level == std::string::npos)
@@ -936,13 +947,13 @@ namespace dao::mods
                                                                : std::nullopt;
                     const auto gameModel = original ? gff::Read(*original) : std::nullopt;
                     const std::u16string gameMesh = gameModel ? ModelMeshName(*gameModel) : std::u16string();
-                    // A model replacing another game model is numbered as that one, not as the
-                    // mesh's model: it keeps that numbering alone, as before.
+                    // A model replacing a different game model keeps that model's numbering, so it
+                    // isn't renumbered as the mesh's model.
                     const std::string own = Lower(Utf8(job.target.filename()));
                     if (own != candidate && game_.Has(own))
                         continue;
                     if (gameModel && gameModel->IsX360() &&
-                        Lower(WideToUtf8(std::wstring(gameMesh.begin(), gameMesh.end()))) == mesh)
+                        LowerName(gameMesh) == mesh)
                         meshModels_.emplace(job.target, candidate);
                 }
                 modFiles_ = std::move(names);
@@ -956,16 +967,14 @@ namespace dao::mods
             // the game's head (a morph for the mod's own head mesh already fits it).
             bool MorphDrawsGameHeads(const gff::File& morph)
             {
-                constexpr uint32_t kMorphModels = 23000;
                 const auto* models = morph.root.Find(kMorphModels);
                 if (!models)
                     return false;
                 for (const auto& item : models->items)
                 {
-                    constexpr size_t kMaxNameLength = 260;
                     if (item.kind != gff::Value::Kind::String || item.text.empty() || item.text.size() > kMaxNameLength)
                         continue;
-                    const std::string file = Lower(WideToUtf8(std::wstring(item.text.begin(), item.text.end()))) + ".mmh";
+                    const std::string file = LowerName(item.text) + ".mmh";
                     if (modFiles_.contains(file))
                     {
                         const bool drawsGameMesh = std::ranges::any_of(meshModels_, [&](const auto& entry) {
@@ -980,7 +989,7 @@ namespace dao::mods
                     if (!gameModel)
                         continue;
                     const std::u16string mesh = ModelMeshName(*gameModel);
-                    if (modFiles_.contains(Lower(WideToUtf8(std::wstring(mesh.begin(), mesh.end())))))
+                    if (modFiles_.contains(LowerName(mesh)))
                         return false;
                 }
                 return true;
@@ -1159,10 +1168,9 @@ namespace dao::mods
                     const bool rigged = HasSkeleton(*model);
                     if (!job.distant)
                     {
-                        constexpr size_t kMaxNameLength = 260;
-                        const std::u16string meshName = ModelMeshName(*model);
+                            const std::u16string meshName = ModelMeshName(*model);
                         if (meshName.size() <= kMaxNameLength)
-                            modelMeshes[Lower(WideToUtf8(std::wstring(meshName.begin(), meshName.end())))] |= rigged;
+                            modelMeshes[LowerName(meshName)] |= rigged;
                         modelMeshes[Lower(Utf8(job.target.stem())) + ".msh"] |= rigged;
                     }
                     auto reference = GameModel(job, error);
@@ -1225,12 +1233,12 @@ namespace dao::mods
                 }
                 // These files are read and counted again when they're converted.
                 readBytes_ = readBefore;
-                if (gameMeshes)
-                    result_.notes.push_back(fmt::format("{} model{} the game's own mesh{} (not in the mod), so {} "
-                        "bone numbers and order from the game's model{} of {}.", gameMeshes,
-                        gameMeshes == 1 ? " draws" : "s draw", gameMeshes == 1 ? "" : "es",
-                        gameMeshes == 1 ? "it takes its" : "they take their", gameMeshes == 1 ? "" : "s",
-                        gameMeshes == 1 ? "that mesh" : "those meshes"));
+                if (gameMeshes == 1)
+                    result_.notes.push_back("1 model draws the game's own mesh (not in the mod), so it takes its bone "
+                        "numbers and order from the game's model of that mesh.");
+                else if (gameMeshes)
+                    result_.notes.push_back(fmt::format("{} models draw the game's own meshes (not in the mod), so they "
+                        "take their bone numbers and order from the game's models of those meshes.", gameMeshes));
                 if (borrowed)
                     result_.notes.push_back(fmt::format("{} new model{} the bone numbers of the game's nude body of "
                         "the same race.", borrowed, borrowed == 1 ? " takes" : "s take"));
@@ -1333,7 +1341,8 @@ namespace dao::mods
                 }
             }
 
-            // Textures bigger than kMaxTextureSide lose their largest mip levels (see it).
+            // Textures whose longer side is over kMaxTextureSide lose their largest mip levels
+            // until it isn't (see kMaxTextureSide).
             void CapTextureSizes()
             {
                 constexpr size_t kDdsHeaderBytes = 128;
@@ -1346,7 +1355,7 @@ namespace dao::mods
                         break;
                     if (job.kind != Kind::Texture || Lower(Utf8(job.target.stem())).starts_with("atl_"))
                         continue;
-                    // Only the header: a loose file's is read alone.
+                    // A loose file's header is read alone; an archived one is read whole (Load).
                     const auto header = job.archive >= 0 ? Load(job)
                                                          : std::optional(mods::ReadHead(job.source, kDdsHeaderBytes));
                     if (!header || header->size() < kDdsHeaderBytes || memcmp(header->data(), "DDS ", 4) != 0)
@@ -1374,7 +1383,7 @@ namespace dao::mods
                 // These files are read and counted again when they're converted.
                 readBytes_ = readBefore;
                 if (reduced)
-                    result_.notes.push_back(fmt::format("Made {} texture{} bigger than {}x{} smaller, such as {}: the "
+                    result_.notes.push_back(fmt::format("Shrank {} texture{} larger than {}x{}, such as {}: the "
                         "Xbox 360 has 512 MB of memory for everything, and at full size they could run the game out "
                         "of it and crash it.", reduced, reduced == 1 ? "" : "s", kMaxTextureSide, kMaxTextureSide,
                         example));
@@ -1547,14 +1556,14 @@ namespace dao::mods
                         "models and textures.", morphsFixed, morphsFixed == 1 ? " was" : "s were",
                         morphsFixed == 1 ? "it takes" : "they take", morphsFixed == 1 ? "" : "s"));
                 if (!reshapedMorphs.empty())
-                    result_.notes.push_back(fmt::format("{} of them changed the face's shape ({}), which can't be "
+                    result_.notes.push_back(fmt::format("{} of those face morphs changed the face's shape ({}), which can't be "
                         "converted: {} the game's.", reshapedMorphs.size(),
                         reshapedMorphs.size() == 1 ? reshapedMorphs.front()
                                                    : fmt::format("{} and others", reshapedMorphs.front()),
                         reshapedMorphs.size() == 1 ? "that face keeps" : "those faces keep"));
                 if (morphsAlone)
                     result_.notes.push_back(fmt::format("{} face morph{} no game morph of the same name to take the "
-                        "Xbox 360's vertex order from (DLC or Awakening characters, or new ones): if {} made for the "
+                        "Xbox 360's vertex order from (a character without one in the base game): if {} made for the "
                         "PC's head meshes, the game shows {} plain head{}.", morphsAlone, morphsAlone == 1 ? " has" : "s have",
                         morphsAlone == 1 ? "it's" : "they're", morphsAlone == 1 ? "that character's" : "those characters'",
                         morphsAlone == 1 ? "" : "s"));

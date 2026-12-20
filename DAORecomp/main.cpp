@@ -509,7 +509,10 @@ int main(int argc, char** argv)
     // through the cheats menu (opened, the script run, closed), as the PC version's
     // "runscript <script> <value>" did: for test runs, to travel somewhere or add party
     // members (say "60 zz_addparty alistair;60 zz_addparty morrigan;90 zz_transition
-    // cam100ar_camp_plains"; the values are those of the game's own debug menus).
+    // cam100ar_camp_plains"; the values are those of the game's own debug menus, one word
+    // each). Those at the same time run at one opening of the menu. If the menu can't open
+    // within 5 s (a menu, conversation or loading screen), they're skipped with a warning;
+    // it may still open later and stay open.
     if (const char* spec = getenv("DAO_CHEAT_AT"))
     {
         struct Cheat
@@ -522,16 +525,18 @@ int main(int argc, char** argv)
         for (std::string item; std::getline(list, item, ';');)
         {
             std::stringstream words(item);
-            Cheat cheat{ -1 };
-            if (words >> cheat.seconds >> cheat.name)
+            Cheat cheat{};
+            if (words >> cheat.seconds >> cheat.name && cheat.seconds >= 0)
             {
                 words >> cheat.value;
                 cheats.push_back(std::move(cheat));
             }
+            else if (item.find_first_not_of(" \t") != std::string::npos)
+                LOGW("DAO_CHEAT_AT: \"{}\" isn't <seconds> <script> [<value>]: ignored", item);
         }
+        std::ranges::stable_sort(cheats, {}, &Cheat::seconds);
         std::thread([cheats = std::move(cheats)] {
             const auto start = std::chrono::steady_clock::now();
-            // Those at the same time run together, at one opening of the menu.
             for (size_t i = 0; i < cheats.size();)
             {
                 std::this_thread::sleep_until(start + std::chrono::seconds(cheats[i].seconds));

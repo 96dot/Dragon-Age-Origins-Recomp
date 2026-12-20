@@ -382,9 +382,11 @@ mesh (`<mesh name up to the last _>a_<lod>.mmh`), since the 360 mesh's vertices 
 model's palettes. Face morphs (`.mor`) with a game morph of the same name whose parts
 have other vertex counts were made for the PC's head meshes: they take the game's
 vertices and keep the mod's models and textures, so a mod's changed face shapes are
-lost (the converter says which). Textures larger than 1024x1024 lose their largest
-mip levels (menu atlases, `atl_*`, excepted): issue #17's companion texture mod had 220 MB
-of 2048x2048 head textures, 16 times the game's, the likely cause of its crashes in camp.
+lost (the converter says which).
+
+Textures whose longer side is over 1024 lose their largest mip levels until it is 1024
+(menu atlases, `atl_*`, excepted): the Xbox 360 has 512 MB of memory in all, and a mod
+full of 2048x2048 textures can run the game out of it and crash it.
 
 PC texture packs (`.dds` files, such as *AP Neural Enhanced Diffusion Textures* on Nexus
 Mods) go in `texture packs/`, next to `game/` (in any folders inside it; the launcher's
