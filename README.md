@@ -290,6 +290,10 @@ read with the game closed.)
   Proton, and FSR 4 needs AMD's Windows driver: choose FSR 3.1 in the launcher (XeSS-SR
   and DLSS are untested there). On a Steam Deck, start with the 30 fps frame rate
   (*Configure*).
+  HDR under Proton needs `PROTON_ENABLE_HDR=1` and a window that can show scRGB, as in
+  gamescope (Steam's Game Mode). A desktop window through Wine's X11 driver (Proton's
+  default) can't, nor can GNOME's Wayland (it offers HDR10 only): there the game shows
+  its SDR picture even with HDR on (`xenia.log` says so).
 
 Most graphics settings can also be changed in the game: *Options → Graphics*. Most
 apply at once; when you leave the menu, the game lists the ones that take effect

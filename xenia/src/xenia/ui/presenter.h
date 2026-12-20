@@ -349,7 +349,8 @@ class Presenter {
   void AddUIDrawerFromUIThread(UIDrawer* drawer, size_t z_order);
   void RemoveUIDrawerFromUIThread(UIDrawer* drawer);
 
-  // DAO: for the guest output thread (true HDR, which needs an HDR display).
+  // DAO: for the guest output thread (true HDR, which needs an HDR display,
+  // and the swap chain shown on it as scRGB).
   // Any thread.
   bool IsDisplayHdr() const {
     return display_hdr_.load(std::memory_order_relaxed);

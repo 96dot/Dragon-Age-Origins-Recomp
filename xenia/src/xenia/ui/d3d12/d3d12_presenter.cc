@@ -546,6 +546,7 @@ void D3D12Presenter::PaintContext::DestroySwapChain() {
   hdr_source.Reset();
   ui_layer.Reset();
   swap_chain_hdr = false;
+  swap_chain_scrgb = false;
   swap_chain_allows_tearing = false;
   swap_chain_height = 0;
   swap_chain_width = 0;
@@ -630,7 +631,7 @@ Presenter::PaintResult D3D12Presenter::PaintAndPresentImpl(
   // DAO: with HDR output, everything is painted to the HDR source first, then
   // encoded into the back buffer; but the game's HDR in scRGB (HDR quality
   // High) with no UI over it is painted to the back buffer as it is.
-  const bool hdr_direct = paint_context_.swap_chain_hdr && hdr_scrgb_ &&
+  const bool hdr_direct = paint_context_.swap_chain_scrgb && hdr_scrgb_ &&
                           guest_output_resource &&
                           guest_output_properties.game_hdr &&
                           !execute_ui_drawers;
