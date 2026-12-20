@@ -794,9 +794,18 @@ namespace dao::mods
             void AddBodyModels()
             {
                 const auto readBefore = readBytes_;
-                std::set<std::string> names;   // the mod's file names
+                // The mod's file names: what it converts, and what's already there (a model
+                // in the 360's format, say), which the game would find as well.
+                std::set<std::string> names;
                 for (const Job& job : jobs_)
                     names.insert(Lower(Utf8(job.target.filename())));
+                std::error_code ec;
+                for (auto it = fs::recursive_directory_iterator(mod_, ec);
+                     !ec && it != fs::recursive_directory_iterator(); it.increment(ec))
+                {
+                    if (std::error_code fileEc; it->is_regular_file(fileEc))
+                        names.insert(Lower(Utf8(it->path().filename())));
+                }
                 const size_t count = jobs_.size();
                 size_t added = 0;
                 for (size_t i = 0; i < count; ++i)
@@ -867,9 +876,13 @@ namespace dao::mods
                         return *error;
                     return gff::WriteX360(*model, model->templates);
                 }
-                catch (const std::exception&)
+                catch (const std::bad_alloc&)
                 {
-                    return std::string("it can't be made");
+                    return std::string("it's too big to convert");
+                }
+                catch (const std::exception& error)
+                {
+                    return fmt::format("it can't be made: {}", error.what());
                 }
             }
 
