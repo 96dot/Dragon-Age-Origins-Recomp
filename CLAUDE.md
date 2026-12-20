@@ -1,3 +1,3 @@
 # Notes for Claude
 
-- Last reviewed commit: cf459a4 (main: Linux test runs, issue #14 body models and HDR under Proton; review-logic and review-security on each fix branch, review-readability on the merge before pushing)
+- Last reviewed commit: a486c6e (branch claude/issue-13-dof-79536b: issue #13 flash fix and frame history save times; review-logic and review-security, no high or medium findings; review-readability still to run before pushing)
