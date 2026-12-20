@@ -1,3 +1,3 @@
 # Notes for Claude
 
-- Last reviewed commit: 601aa27 (branch claude/issue-13-dof-79536b)
+- Last reviewed commit: ff6189b (branch claude/issue-17-mod-crash-71d699)
