@@ -435,6 +435,22 @@ void DaoUpscalerImpl::OnDraw(const RegisterFile& regs,
   hudless_pending_ = false;
   hdr_pending_ = false;
   motion_pending_ = false;
+  // (For saved_image_ and the frame drawing it again, in any mode: OnSwap
+  // repeats the last image whatever made it.)
+  if (color_mask & 0xF) {
+    ++frame_color_draws_;
+    ++color_draws_since_resolve_;
+    if (pixel_shader_hash == kRedrawPixelShader && saved_image_) {
+      uint32_t mask = pixel_shader_texture_mask;
+      while (mask) {
+        const uint32_t i = uint32_t(std::countr_zero(mask));
+        mask &= mask - 1;
+        if ((regs.GetTextureFetch(i).base_address << 12) == saved_image_) {
+          frame_redraws_saved_image_ = true;
+        }
+      }
+    }
+  }
   // Without temporal upscaling, only true HDR and SMAA use the draws: for the
   // image before the UI, found after the scene's resolve (single-sampled, the
   // first resolve after the scene's draws counted below, or its clear).
@@ -663,6 +679,9 @@ void DaoUpscalerImpl::CaptureHudless() {
 
 void DaoUpscalerImpl::OnResolve(const draw_util::ResolveInfo& resolve_info) {
   ++frame_resolves_;
+  resolve_before_last_ = color_draws_since_resolve_ ? 0 : last_resolve_;
+  last_resolve_ = rtc_.register_file().values[XE_GPU_REG_RB_COPY_DEST_BASE];
+  color_draws_since_resolve_ = 0;
   if ((!jitter_active_ && !true_hdr_ && !smaa_active_) ||
       !resolve_info.copy_dest_extent_length || !render_size_[0]) {
     return;
@@ -878,12 +897,26 @@ ID3D12Resource* DaoUpscalerImpl::OnSwap(
   // frame_resolves_), shown as it was shown then. The frame's bookkeeping
   // (jitter, motion, history, frame time) is left as it is: the next frame
   // follows the last one drawn.
+  // Or the frame only drew the last frame's saved image again (see
+  // saved_image_), then resolved it to the front buffer.
+  const bool redrawn = frame_redraws_saved_image_ && frame_color_draws_ == 1 &&
+                       frame_resolves_ == 1 && !color_draws_since_resolve_;
   const LastOutput& last = last_output_;
   const bool repeat =
-      !frame_resolves_ && last.valid && frontbuffer == last.frontbuffer &&
-      render_width == last.render_size[0] &&
+      (!frame_resolves_ || redrawn) && last.valid &&
+      frontbuffer == last.frontbuffer && render_width == last.render_size[0] &&
       render_height == last.render_size[1] && IsCurrentOutput(last.output);
+  // The image this frame saved. Without resolves, or when it only drew the
+  // saved one again (its resolve the front buffer's alone), that one stays.
+  if (frame_resolves_ && !redrawn) {
+    saved_image_ = color_draws_since_resolve_ ? 0 : resolve_before_last_;
+  }
   frame_resolves_ = 0;
+  frame_color_draws_ = 0;
+  color_draws_since_resolve_ = 0;
+  last_resolve_ = 0;
+  resolve_before_last_ = 0;
+  frame_redraws_saved_image_ = false;
   if (repeat) {
     srv_out = last.srv;
     hdr_out = last.hdr;
