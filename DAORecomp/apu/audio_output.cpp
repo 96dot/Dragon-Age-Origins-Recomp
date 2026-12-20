@@ -76,6 +76,11 @@ namespace dao::apu
 
     bool InitializeAudioOutput()
     {
+        // DAO_MUTE=1 (automated tests): SDL's dummy device, which takes the audio at the
+        // real rate, so the game's timing is unchanged. A DAO_ variable, as Proton doesn't
+        // pass SDL_AUDIO_DRIVER on to Windows programs.
+        if (const char* mute = getenv("DAO_MUTE"); mute && atoi(mute))
+            SDL_SetHint(SDL_HINT_AUDIO_DRIVER, "dummy");
         if (!SDL_InitSubSystem(SDL_INIT_AUDIO))
         {
             LOGW("Audio output: SDL audio init failed: {}", SDL_GetError());

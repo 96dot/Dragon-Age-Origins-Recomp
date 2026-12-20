@@ -9,20 +9,23 @@
 # Environment:
 #   EXTRA="DAO_X=1 ..."  more variables for the game (DAO_GPU_TIMING=1, DAO_DRED=1, ...)
 #   CAPTURE=<s>          capture interval (default 2; 0 = none)
-#   EXE=<path>           the executable (default build/DAORecomp/DAORecomp.exe)
+#   EXE=<path>           the executable (default build/DAORecomp/DAORecomp.exe, else the
+#                        installer's build/installer/release/DAORecomp/DAORecomp.exe)
+#   DAO_PROTON=<folder>  Linux: the Proton to run it with (see platform.sh)
 #   KEEP_SAVES=1         keep saves the run created (they're removed by default)
 #
 # Leaves <out dir> with capture_N.png, dao.log and xenia.log, and prints a summary.
 set -u
 cd "$(dirname "$0")/../.." || exit 1
-if [ $# -lt 3 ]; then sed -n '5,14p' "$0"; exit 2; fi
+. scripts/test/platform.sh
+if [ $# -lt 3 ]; then sed -n '5,16p' "$0"; exit 2; fi
 OUT=$1; SECS=$2; INPUT=$3; shift 3
-EXE=${EXE:-build/DAORecomp/DAORecomp.exe}
+EXE=${EXE:-$(default_exe)}
 CFG=userdata/config.toml
 BAK=userdata/config.toml.testbak
 SAVES=userdata/test_saves.json
 
-if tasklist 2>/dev/null | grep -qi "daorecomp.exe"; then
+if game_running; then
     echo "The game is running: not starting a test."; exit 1
 fi
 if [ -e "$BAK" ]; then
@@ -51,10 +54,13 @@ rm -f userdata/capture_*.png
 CAPTURE=${CAPTURE:-2}
 CAPTURE_VAR=
 [ "$CAPTURE" != 0 ] && CAPTURE_VAR="DAO_CAPTURE_EVERY=$CAPTURE"
+# Under Wine, an input file's path as the game sees it.
+[ -z "$DAO_WINDOWS" ] && [ -f "$INPUT" ] && INPUT=$(game_path "$INPUT")
 # EXTRA is split into words on purpose (several VAR=value assignments).
 # shellcheck disable=SC2086
-env DAO_BACKGROUND=1 $CAPTURE_VAR ${EXTRA:-} DAO_INPUT_SCRIPT="$INPUT" \
-    timeout "$SECS" "$EXE" --play > /dev/null 2>&1
+(export DAO_BACKGROUND=1 DAO_INPUT_SCRIPT="$INPUT" DAO_SHARE="$(pwd)"
+    for v in $CAPTURE_VAR ${EXTRA:-}; do export "$v"; done
+    run_exe "$SECS" "$EXE" --play > /dev/null 2>&1)
 
 mkdir -p "$OUT" || exit 1
 rm -f "$OUT"/capture_*.png "$OUT"/dao.log "$OUT"/xenia.log "$OUT"/sheet.png

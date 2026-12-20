@@ -31,6 +31,23 @@ python scripts/test/perf_summary.py out/perf/dao.log 75
 If a run leaves only the logs and no captures, the game didn't start: check `EXE` and
 the command first.
 
+The game is muted during a run (`DAO_MUTE=1`: SDL's dummy audio device, which takes the
+audio at the real rate); `DAO_SOUND=1` plays it.
+
+### Linux
+
+The same scripts run on Linux (`scripts/test/platform.sh` holds the differences): the
+game runs with Proton through `umu-run` (umu-launcher), as the AppImage runs it, in the
+AppImage's Wine prefix. By default it runs inside a headless gamescope with HDR enabled,
+so there's no window and the game's HDR output is used as on an HDR display;
+`DAO_WINDOW=1` shows the window instead, and `DAO_TEST_SIZE=WxH` sets the headless
+display's size (default 2560x1440). The Proton is the newest Proton 9 or later in Steam's
+libraries unless `DAO_PROTON=<folder>` says otherwise. Needs `umu-run` and `gamescope`.
+Without `EXE`, the scripts use the installer's build
+(`build/installer/release/DAORecomp/DAORecomp.exe`) when there's no
+`build/DAORecomp/DAORecomp.exe`. A sandbox's `game` is a symlink here
+(`ln -s /path/to/game "$DAO_SANDBOX/game"`): remove it with `rm`, never `rm -r`.
+
 ## Input scripts
 
 `DAO_INPUT_SCRIPT` takes a file or inline text; statements are separated by newlines or
