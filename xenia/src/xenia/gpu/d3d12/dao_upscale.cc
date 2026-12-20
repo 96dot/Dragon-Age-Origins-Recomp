@@ -435,8 +435,8 @@ void DaoUpscalerImpl::OnDraw(const RegisterFile& regs,
   hudless_pending_ = false;
   hdr_pending_ = false;
   motion_pending_ = false;
-  // (For saved_image_ and the frame drawing it again, in any mode: OnSwap
-  // repeats the last image whatever made it.)
+  // Counted in every mode, before the early return below: OnSwap needs these
+  // for saved_image_ and the redraw check.
   if (color_mask & 0xF) {
     ++frame_color_draws_;
     ++color_draws_since_resolve_;
@@ -893,14 +893,16 @@ ID3D12Resource* DaoUpscalerImpl::OnSwap(
     uint32_t render_width, uint32_t render_height,
     D3D12_SHADER_RESOURCE_VIEW_DESC& srv_out, bool& hdr_out,
     bool& sharpened_out, ID3D12Resource*& generated_out) {
+  // The last image is shown again when the frame resolved nothing, or only
+  // redrew the saved image.
   // Nothing resolved: the same front buffer as the last frame, unchanged (see
   // frame_resolves_), shown as it was shown then. The frame's bookkeeping
   // (jitter, motion, history, frame time) is left as it is: the next frame
   // follows the last one drawn.
   // Or the frame only drew the last frame's saved image again (see
   // saved_image_), then resolved it to the front buffer.
-  // (The game spends one such frame at a cut; a few in a row at most, in
-  // case a fade were drawn with the same copy: it would freeze.)
+  // (The game spends one such frame at a cut. At most kMaxRedrawsRepeated in
+  // a row, so a fade drawn with the same copy can't freeze the picture.)
   const bool redrawn = frame_redraws_saved_image_ && frame_color_draws_ == 1 &&
                        frame_resolves_ == 1 && !color_draws_since_resolve_ &&
                        redraws_repeated_ < kMaxRedrawsRepeated;

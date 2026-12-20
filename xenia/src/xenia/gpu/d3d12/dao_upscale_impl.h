@@ -890,12 +890,12 @@ class DaoUpscalerImpl {
   uint32_t frame_resolves_ = 0;
   // A frame that only draws again the image the last one saved shows the
   // last image too. At a camera cut in a conversation, the game spends a
-  // frame without its scene: it copies the image it resolved at the end of
-  // the last frame (kRedrawPixelShader, with the subtitles drawn in it) back
+  // frame without its scene: it copies the image the last frame saved
+  // (saved_image_; kRedrawPixelShader, with the subtitles drawn in it) back
   // over the screen and swaps, again the console's last frame. Not upscaled,
   // that frame flashed like the one without resolves (issue #13).
-  // The image the last frame saved: the resolve right before its last (the
-  // front buffer's) with nothing drawn between or after them, so the same
+  // The image the last frame saved: the resolve just before its front
+  // buffer's, when nothing was drawn between them or after it, so the same
   // picture (its guest address, RB_COPY_DEST_BASE; 0: none).
   uint32_t saved_image_ = 0;
   // This frame's draws writing color, and those since its last resolve.
@@ -907,7 +907,8 @@ class DaoUpscalerImpl {
   uint32_t resolve_before_last_ = 0;
   // A draw this frame copied saved_image_ with kRedrawPixelShader.
   bool frame_redraws_saved_image_ = false;
-  // Such frames shown as the last image in a row, up to kMaxRedrawsRepeated.
+  // Redrawn frames shown as the last image in a row (at most
+  // kMaxRedrawsRepeated).
   static constexpr uint32_t kMaxRedrawsRepeated = 2;
   uint32_t redraws_repeated_ = 0;
   struct LastOutput {

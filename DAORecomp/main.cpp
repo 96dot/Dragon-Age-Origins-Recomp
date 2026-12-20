@@ -507,9 +507,12 @@ int main(int argc, char** argv)
 
     // DAO_FRAME_HISTORY_SAVE_AT=<seconds>[,<seconds>...]: saves the frame history at those
     // times, as F12 does (with DAO_FRAME_HISTORY, for test runs, whose window isn't focused).
-    if (const char* spec = getenv("DAO_FRAME_HISTORY_SAVE_AT"); spec && frameHistory)
+    const char* saveAt = getenv("DAO_FRAME_HISTORY_SAVE_AT");
+    if (saveAt && !frameHistory)
+        LOGW("DAO_FRAME_HISTORY_SAVE_AT needs DAO_FRAME_HISTORY=1: ignored");
+    if (saveAt && frameHistory)
     {
-        std::thread([times = ParseSecondsList(spec)] {
+        std::thread([times = ParseSecondsList(saveAt)] {
             const auto start = std::chrono::steady_clock::now();
             for (const int seconds : times)
             {
