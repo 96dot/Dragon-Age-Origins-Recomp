@@ -379,4 +379,46 @@ namespace dao::mods::convert
         model.root.At(kBoneCount).SetU32(targetCount->U32());
         return std::nullopt;
     }
+
+    std::optional<std::string> UseGameMeshPalettes(gff::File& model, const gff::File& meshModel)
+    {
+        std::map<std::u16string, const gff::Value*> gamePalettes;
+        Walk(meshModel.root, [&](const gff::Value& node) {
+            if (const auto* palette = node.Find(kBonePalette))
+                gamePalettes.emplace(Name(node), palette);
+        });
+        // Checked before anything changes.
+        std::optional<std::string> error;
+        Walk(model.root, [&](const gff::Value& node) {
+            const auto* palette = node.Find(kBonePalette);
+            if (!palette || error)
+                return;
+            const auto game = gamePalettes.find(Name(node));
+            if (game == gamePalettes.end())
+            {
+                error = fmt::format("its mesh is the game's, whose model has no part {}", Printable(Name(node)));
+                return;
+            }
+            std::multiset<uint32_t> own, theirs;
+            for (const auto& bone : palette->items)
+                own.insert(bone.U32());
+            for (const auto& bone : game->second->items)
+                theirs.insert(bone.U32());
+            if (own != theirs)
+                error = fmt::format("its mesh is the game's, but its part {} uses other bones than the game's model of "
+                                    "that mesh", Printable(Name(node)));
+        });
+        if (error)
+            return error;
+        Walk(model.root, [&](gff::Value& node) {
+            if (auto* palette = node.Find(kBonePalette))
+            {
+                const gff::Value& game = *gamePalettes.at(Name(node));
+                // The model's own palette entries, reordered to the game's order.
+                for (size_t i = 0; i < palette->items.size(); ++i)
+                    palette->items[i].SetU32(game.items[i].U32());
+            }
+        });
+        return std::nullopt;
+    }
 }

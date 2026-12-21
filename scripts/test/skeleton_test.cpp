@@ -197,7 +197,29 @@ int main(int argc, char** argv)
         Check(bool(convert::UsePcBodyPalette(twoMeshes, "hm_boo_nud_0.msh")), "body model with two meshes accepted");
         Check(bool(convert::UsePcBodyPalette(body, "c_wolf_0.msh")), "unknown mesh accepted");
 
-        std::cout << "PASS skeleton remapping, omitted fingers, reduced rigs, unknown bones, invalid inputs, bone limit, atomic failure, rigid models, PC palette order of the game's nude body models\n";
+        // A model drawing the game's own mesh takes the palette order of the game's model of it.
+        auto WithPalette = [](std::initializer_list<uint32_t> bones) {
+            auto file = ConsoleBody({u"LeftToe", u"LeftAnkle", u"LeftKnee"});
+            auto& palette = file.root.At(6999).items.back().At(6255).items;
+            palette.clear();
+            for (uint32_t bone : bones)
+                palette.push_back(Number(bone));
+            return file;
+        };
+        auto headModel = WithPalette({0, 1, 2});
+        Check(!convert::UseGameMeshPalettes(headModel, WithPalette({2, 0, 1})), "game mesh palette rejected");
+        const auto& headPalette = headModel.root.At(6999).items.back().At(6255).items;
+        Check(headPalette[0].U32() == 2 && headPalette[1].U32() == 0 && headPalette[2].U32() == 1,
+            "palette not in the game mesh's order");
+        auto otherBones = WithPalette({0, 1, 2});
+        Check(bool(convert::UseGameMeshPalettes(otherBones, WithPalette({0, 1, 1}))), "palette with other bones accepted");
+        Check(otherBones.root.At(6999).items.back().At(6255).items[2].U32() == 2, "failed palette order changed the model");
+        auto namedPart = WithPalette({0, 1, 2});
+        namedPart.root.At(6999).items.back().At(6000).kind = gff::Value::Kind::String;
+        namedPart.root.At(6999).items.back().At(6000).text = u"Hair";
+        Check(bool(convert::UseGameMeshPalettes(namedPart, WithPalette({0, 1, 2}))), "part missing from the game's model accepted");
+
+        std::cout << "PASS skeleton remapping, omitted fingers, reduced rigs, unknown bones, invalid inputs, bone limit, atomic failure, rigid models, PC palette order of the game's nude body models, game mesh palette order\n";
     }
     catch (const std::exception& e)
     {

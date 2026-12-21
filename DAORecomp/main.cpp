@@ -505,6 +505,68 @@ int main(int argc, char** argv)
         }).detach();
     }
 
+    // DAO_CHEAT_AT=<seconds> <script> [<value>][;...]: runs a debug script at those times
+    // through the cheats menu (opened, the script run, closed), as the PC version's
+    // "runscript <script> <value>" did: for test runs, to travel somewhere or add party
+    // members (say "60 zz_addparty alistair;60 zz_addparty morrigan;90 zz_transition
+    // cam100ar_camp_plains"; the values are those of the game's own debug menus, one word
+    // each). Those at the same time run at one opening of the menu. If the menu can't open
+    // within 5 s (a menu, conversation or loading screen), they're skipped with a warning;
+    // it may still open later and stay open.
+    if (const char* spec = getenv("DAO_CHEAT_AT"))
+    {
+        struct Cheat
+        {
+            int seconds;
+            std::string name, value;
+        };
+        std::vector<Cheat> cheats;
+        std::stringstream list(spec);
+        for (std::string item; std::getline(list, item, ';');)
+        {
+            std::stringstream words(item);
+            Cheat cheat{};
+            if (words >> cheat.seconds >> cheat.name && cheat.seconds >= 0)
+            {
+                words >> cheat.value;
+                cheats.push_back(std::move(cheat));
+            }
+            else if (item.find_first_not_of(" \t") != std::string::npos)
+                LOGW("DAO_CHEAT_AT: \"{}\" isn't <seconds> <script> [<value>]: ignored", item);
+        }
+        std::ranges::stable_sort(cheats, {}, &Cheat::seconds);
+        std::thread([cheats = std::move(cheats)] {
+            const auto start = std::chrono::steady_clock::now();
+            for (size_t i = 0; i < cheats.size();)
+            {
+                std::this_thread::sleep_until(start + std::chrono::seconds(cheats[i].seconds));
+                dao::ui::ToggleCheats();
+                // The menu opens on a game frame, when the game allows it (not in menus,
+                // conversations or loading): up to 5 s.
+                const auto deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
+                while (!dao::ui::CheatsOpen() && std::chrono::steady_clock::now() < deadline)
+                    std::this_thread::sleep_for(std::chrono::milliseconds(100));
+                const bool open = dao::ui::CheatsOpen();
+                const int seconds = cheats[i].seconds;
+                for (; i < cheats.size() && cheats[i].seconds == seconds; ++i)
+                {
+                    if (open)
+                    {
+                        LOGI("DAO_CHEAT_AT: {} {}", cheats[i].name, cheats[i].value);
+                        dao::ui::cheats::Run(cheats[i].name, cheats[i].value);
+                    }
+                    else
+                        LOGW("DAO_CHEAT_AT: the cheats menu didn't open: {} {} not run", cheats[i].name,
+                            cheats[i].value);
+                }
+                if (!open)
+                    continue;
+                std::this_thread::sleep_for(std::chrono::milliseconds(500));
+                dao::ui::ToggleCheats();
+            }
+        }).detach();
+    }
+
     // DAO_FRAME_HISTORY_SAVE_AT=<seconds>[,<seconds>...]: saves the frame history at those
     // times, as F12 does (with DAO_FRAME_HISTORY, for test runs, whose window isn't focused).
     const char* saveAt = getenv("DAO_FRAME_HISTORY_SAVE_AT");

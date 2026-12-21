@@ -14,6 +14,12 @@
 // smaller copies of for distant models (_2/_3 models, _l2/_l3 materials, l2/l3
 // textures), those are made from the mod's too, so the game's don't show instead.
 //
+// Textures whose longer side is over 1024 lose their largest mip levels until it
+// isn't (the 360's memory). Models drawing one of the game's meshes take the palette
+// order of the game's model of it, and face morphs made for the game's heads take
+// the game's vertices (the 360's head meshes order theirs differently): see the
+// notes shown after converting.
+//
 // Files that can't be converted are left out, and said so. The mod's PC files are
 // moved to mods/.originals/<mod folder>/ (which keeps their paths), so converting
 // can be undone by moving them back. The work is done in mods/.converting/ and

@@ -376,6 +376,18 @@ the game's nude body of its race (the `hf_`, `hm_`, `ef_`, `em_`, `df_`, `dm_` o
 at the start of its name) if it has every bone of that rig. Others, such as creatures,
 keep the PC's numbering and may look wrong; the converter says so. Checked in game with NBaio on human and dwarf bodies; not yet on Qunari or distant models.
 
+A model drawing one of the game's own meshes, such as a head model with new textures
+(`uh_hed_*`), takes its bone numbers and palette order from the game's model of that
+mesh (`<mesh name up to the last _>a_<lod>.mmh`), since the 360 mesh's vertices index that
+model's palettes. Face morphs (`.mor`) with a game morph of the same name whose parts
+have other vertex counts were made for the PC's head meshes: they take the game's
+vertices and keep the mod's models and textures, so a mod's changed face shapes are
+lost (the converter says which).
+
+Textures whose longer side is over 1024 lose their largest mip levels until it is 1024
+(menu atlases, `atl_*`, excepted): the Xbox 360 has 512 MB of memory in all, and a mod
+full of 2048x2048 textures can run the game out of it and crash it.
+
 PC texture packs (`.dds` files, such as *AP Neural Enhanced Diffusion Textures* on Nexus
 Mods) go in `texture packs/`, next to `game/` (in any folders inside it; the launcher's
 *Texture Packs* page turns them on and off, and its *Open the texture packs folder* makes
