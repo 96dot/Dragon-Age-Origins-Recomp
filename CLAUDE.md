@@ -1,3 +1,3 @@
 # Notes for Claude
 
-- Last reviewed commit: d63a4c4 (main)
+- Last reviewed commit: PLACEHOLDER (claude/xenodochial-sammet-623c87, issue #21)

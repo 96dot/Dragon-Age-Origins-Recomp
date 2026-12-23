@@ -198,7 +198,7 @@ def run_prepare(args):
             print("  " + line if line.startswith(("progress ", "wrong-input ")) else line)
 
     title_update = args.title_update
-    if (title_update and not Path(title_update).is_file()
+    if (title_update and not Path(title_update).expanduser().is_file()
             and pipeline.title_update_installed(dest / pipeline.UPDATE_FOLDER)):
         # Chosen on an earlier run and installed since: the file isn't needed again.
         log(f"{title_update} is gone; the title update installed in the game folder is kept.")
