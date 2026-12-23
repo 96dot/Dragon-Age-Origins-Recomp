@@ -130,6 +130,10 @@ def run_for_launcher(args):
 # first build), for one progress bar: checking, extracting, sources and tools, the
 # compiler, the recompiler and recompiling, building the game, installing.
 STEP_SHARES = (0.02, 0.08, 0.15, 0.10, 0.15, 0.45, 0.05)
+# How much of its step a step's first part fills: half in the steps of several parts
+# (downloads; the recompiler, then the recompiling), each next part half of what's left.
+FIRST_PART_SHARES = (1.0, 1.0, 0.5, 0.5, 0.5, 1.0, 1.0)
+assert len(STEP_SHARES) == len(FIRST_PART_SHARES) == pipeline.STEPS
 # Written into the install when a prepare finishes (recomplauncher.json's "done"), and
 # removed when one starts, so an interrupted build doesn't count as done.
 PREPARED_MARKER = "recomplauncher-prepared.txt"
@@ -149,51 +153,77 @@ def run_prepare(args):
         print("No install folder: give --dest, or run the installer from the portable folder.")
         return 2
     marker = dest / PREPARED_MARKER
-    state = {"step": 1, "text": "Starting", "shown": -1.0}
+    # The bar: `shown` so far; the current step's part fills lo..hi as its fraction goes
+    # from 0 to 1 (`last`).
+    state = {"text": "Starting", "shown": -1.0, "lo": 0.0, "hi": STEP_SHARES[0], "end": STEP_SHARES[0],
+             "last": 0.0}
 
-    def show(fraction, force=False):
-        step = state["step"]
-        value = sum(STEP_SHARES[:step - 1]) + STEP_SHARES[step - 1] * min(max(fraction, 0.0), 1.0)
-        # Never backwards (a step's second part starts again from 0); at most 1 in 200.
+    def emit(value, force=False):
+        # Never backwards; at most a line per 1/200th.
         value = min(max(value, state["shown"]), 1.0)
         if force or value - state["shown"] >= 0.005:
             state["shown"] = value
             print(f"progress {value:.3f} {state['text']}")
 
+    def progress(fraction):
+        if fraction is None:  # busy, length unknown: the bar stays
+            return
+        fraction = min(max(fraction, 0.0), 1.0)
+        if fraction < state["last"] - 0.01:
+            # The step's next part (another download, the recompiler then the recompiling):
+            # it fills half of what's left of the step, so the bar keeps moving.
+            state["lo"] = max(state["shown"], state["lo"])
+            state["hi"] = state["lo"] + (state["end"] - state["lo"]) / 2
+        state["last"] = fraction
+        emit(state["lo"] + (state["hi"] - state["lo"]) * fraction)
+
     def status(text):
         match = re.match(r"\[(\d+)/(\d+)\]\s*(.*)", text)
         if match and 1 <= int(match.group(1)) <= len(STEP_SHARES):
-            state["step"], state["text"] = int(match.group(1)), match.group(3)
-            show(0.0, force=True)
+            step = int(match.group(1))
+            start = sum(STEP_SHARES[:step - 1])
+            state["text"] = match.group(3)
+            state["lo"] = max(start, state["shown"])
+            state["end"] = start + STEP_SHARES[step - 1]
+            share = FIRST_PART_SHARES[step - 1]
+            state["hi"] = state["lo"] + (state["end"] - state["lo"]) * share
+            state["last"] = 0.0
+            emit(state["lo"], force=True)
         else:
             log(text)
 
     def log(text):
-        # (Not to be taken for the launcher's own lines.)
-        if text.startswith(("progress ", "wrong-input ")):
-            text = "  " + text
-        print(text)
+        # (No line of it to be taken for one of the launcher's own.)
+        for line in str(text).splitlines() or [""]:
+            print("  " + line if line.startswith(("progress ", "wrong-input ")) else line)
 
-    options = pipeline.Options(iso=args.iso, dest=dest, title_update=args.title_update,
+    title_update = args.title_update
+    if (title_update and not Path(title_update).is_file()
+            and pipeline.title_update_installed(dest / pipeline.UPDATE_FOLDER)):
+        # Chosen on an earlier run and installed since: the file isn't needed again.
+        log(f"{title_update} is gone; the title update installed in the game folder is kept.")
+        title_update = None
+    options = pipeline.Options(iso=args.iso, dest=dest, title_update=title_update,
                                accept_license=args.accept_msvc_license or toolchain.winsysroot_ready(),
                                llvm=args.llvm, jobs=args.jobs)
-    reporter = Reporter(log=log, status=status, progress=lambda fraction: show(fraction or 0.0))
+    reporter = Reporter(log=log, status=status, progress=progress)
     try:
         marker.unlink(missing_ok=True)
         pipeline.run_all(reporter, options)
         marker.write_text(f"{VERSION}\n", encoding="utf-8")
     except BadInput as e:
-        print(f"wrong-input {'tu' if e.which == 'title_update' else 'game'} {e}")
-        print(f"Error: {e}")
+        reason = " ".join(str(e).split())
+        print(f"wrong-input {'tu' if e.which == 'title_update' else 'game'} {reason}")
+        log(f"Error: {e}")
         return 1
     except InstallError as e:
-        print(f"Error: {e}")
+        log(f"Error: {e}")
         return 1
     except Exception as e:  # the launcher shows the last lines: the reason goes there
-        print(f"Error: the build failed: {type(e).__name__}: {e}")
+        log(f"Error: the build failed: {type(e).__name__}: {e}")
         return 1
     state["text"] = "Done"
-    show(1.0, force=True)
+    emit(1.0, force=True)
     return 0
 
 

@@ -205,8 +205,15 @@ namespace dao::launcher
 
     bool Updater::Managed()
     {
-        const wchar_t* value = _wgetenv(L"RECOMPLAUNCHER");
-        return value && wcscmp(value, L"1") == 0;
+        // (Not an install made by the installer that something started with the variable
+        // set: that one still updates itself.)
+        static const bool managed = [] {
+            const wchar_t* value = _wgetenv(L"RECOMPLAUNCHER");
+            std::error_code ec;
+            return value && wcscmp(value, L"1") == 0 &&
+                fs::is_regular_file(ProgramPath().parent_path() / "recomplauncher.json", ec);
+        }();
+        return managed;
     }
 
     void Updater::Check(UpdateChannel channel)

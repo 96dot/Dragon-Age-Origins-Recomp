@@ -209,6 +209,8 @@ def install_title_update(reporter, package, update):
     """Extracts Title Update 6's or 7's package (the player's file, checked first) into
     title_update/. 7 replaces 6 (it holds 6's changes); 7 over 7 and 6 over 7 are
     refused, and a folder holding anything else is left alone."""
+    if not package.is_file():
+        raise BadInput("title_update", f"{package} is not a file.")
     work = update.with_name(update.name + ".partial")
     xexp = update / "default.xexp"
     installed = deps.TU_XEXP_SHA1S.get(_file_sha1(xexp), 0) if xexp.is_file() else 0

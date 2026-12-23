@@ -168,6 +168,21 @@ the AppImage to Steam (a Steam Deck then shows the game in Game Mode).
 - The build takes longer than on Windows (Wine starts each compiler process more slowly):
   about 8 minutes on a desktop CPU, longer on a Steam Deck.
 
+### RecompLauncher (Windows portable zip)
+
+Releases also carry **DAORecomp-Windows-x64.zip**, the same installer without the
+window, for [RecompLauncher](https://recomplauncher.com): it unpacks the zip, asks for
+your disc image (and optionally the title update) and the Microsoft license below, and
+builds the game in that folder with a progress bar, again after each update. Everything
+stays in the folder: the game files in `game/`, the tools and the build in
+`recompdata/cache/build/` (about 12 GB). The zip's `recomplauncher.json` says how
+RecompLauncher runs it. Started by RecompLauncher (which sets `RECOMPLAUNCHER=1`), the
+game's own update check is off, as RecompLauncher keeps it up to date.
+
+Without RecompLauncher, unpack the zip and run, in that folder,
+`installer\python.exe installer\installer.pyz --recomplauncher-prepare --accept-msvc-license --iso=<your game.iso>`,
+then start `DAORecomp.exe` (see `README-portable.txt` in the zip).
+
 ### From the source (Linux or Windows)
 
 Install Python 3.10+ with Tkinter, git and a C++ standard library (Debian/Ubuntu:

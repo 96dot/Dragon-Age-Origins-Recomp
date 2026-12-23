@@ -46,8 +46,8 @@ if IS_WINDOWS:
 
 # The release's portable .zip, unpacked (scripts/build_portable_zip.py): recomplauncher.json
 # at its top and this installer in its installer/ folder. The game is built into that
-# folder, and the build's tools and files are kept in it (PORTABLE_WORK), so nothing
-# lands outside it. None when run any other way.
+# folder, and the build's tools and files are kept in it (PORTABLE_WORK), so the build
+# writes nothing outside it. None when run any other way.
 MANIFEST_NAME = "recomplauncher.json"
 PORTABLE_ROOT = None
 if (BUNDLED and BUNDLE.absolute().parent.name == "installer"
