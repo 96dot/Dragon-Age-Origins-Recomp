@@ -7,8 +7,10 @@
 //
 // PC archives (.erf and .rim, ERF V2.0 and V2.2) become loose files next to them
 // (in override/, which the game reads loose files from), and PC packages (.dazip)
-// are unpacked into override/<package name>/ first. Add-in modules (new areas or
-// campaigns) in them are left out: the 360 version can't load them.
+// are unpacked into override/<package name>/ first. Their add-ins that extend a
+// campaign go to the mod's addins/ folder (see mods/mods.h), which the game loads
+// as downloadable content; other add-in modules (new areas or campaigns) are left
+// out.
 //
 // Where a mod replaces a game model, material or texture that the 360 version has
 // smaller copies of for distant models (_2/_3 models, _l2/_l3 materials, l2/l3
