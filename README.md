@@ -175,9 +175,10 @@ window, for [RecompLauncher](https://recomplauncher.com): it unpacks the zip, as
 your disc image (and optionally the title update) and the Microsoft license below, and
 builds the game in that folder with a progress bar, again after each update. Everything
 stays in the folder: the game files in `game/`, the tools and the build in
-`recompdata/cache/build/` (about 12 GB). The zip's `recomplauncher.json` says how
-RecompLauncher runs it. Started by RecompLauncher (which sets `RECOMPLAUNCHER=1`), the
-game's own update check is off, as RecompLauncher keeps it up to date.
+`recompdata/cache/build/` (about 14 GB). The zip's `recomplauncher.json` says how
+RecompLauncher runs it. Started by RecompLauncher (which sets `RECOMPLAUNCHER=1`) from the zip's
+folder (with its `recomplauncher.json` beside `DAORecomp.exe`), the game's own update check
+is off, as RecompLauncher keeps it up to date (see *Updating*).
 
 Without RecompLauncher, unpack the zip and run, in that folder,
 `installer\python.exe installer\installer.pyz --recomplauncher-prepare --accept-msvc-license --iso=<your game.iso>`,
@@ -202,6 +203,12 @@ after a `git pull` the installer rebuilds only what changed.
 Running the installer again resumes an interrupted install.
 
 ### Updating
+
+A game installed by RecompLauncher (from the portable zip) is updated by RecompLauncher:
+the launcher's own check is off there (*Configure* says so), and the release's
+`DAORecomp.exe` shouldn't be run on that folder (it would build a second copy of the
+tools elsewhere). To update such a folder by hand, unpack the newer zip over it and run
+its command again (no disc image needed). Everything below is about the other installs.
 
 The launcher looks for a newer release when it opens and, if there is one, shows an
 **Update** item with the release notes. It downloads the new release's `DAORecomp.exe`

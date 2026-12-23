@@ -205,8 +205,8 @@ namespace dao::launcher
 
     bool Updater::Managed()
     {
-        // (Not an install made by the installer that something started with the variable
-        // set: that one still updates itself.)
+        // (Only a folder the portable zip made counts: an installer-made install started
+        // with the variable set still updates itself.)
         static const bool managed = [] {
             const wchar_t* value = _wgetenv(L"RECOMPLAUNCHER");
             std::error_code ec;

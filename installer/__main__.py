@@ -48,7 +48,8 @@ def main():
     parser.add_argument("--recomplauncher-prepare", action="store_true",
                         help="for RecompLauncher (the prepare step in recomplauncher.json): no window or questions, "
                              "builds into --dest (default: the portable folder this installer is in) and prints "
-                             "'progress <0..1> <text>' lines")
+                             "'progress <0..1> <text>' lines, and 'wrong-input <id> <reason>' for a wrong file "
+                             "(see run_prepare)")
     parser.add_argument("--version", action="version", version=VERSION)
     args = parser.parse_args()
     if args.update and not args.gui:
@@ -128,7 +129,8 @@ def run_for_launcher(args):
 
 # How much of the whole each of pipeline.run_all's steps is, roughly (its time on a
 # first build), for one progress bar: checking, extracting, sources and tools, the
-# compiler, the recompiler and recompiling, building the game, installing.
+# compiler, the recompiler and recompiling, building the game, installing. Estimates,
+# to retune when run_all's steps change.
 STEP_SHARES = (0.02, 0.08, 0.15, 0.10, 0.15, 0.45, 0.05)
 # How much of its step a step's first part fills: half in the steps of several parts
 # (downloads; the recompiler, then the recompiling), each next part half of what's left.
@@ -137,6 +139,8 @@ assert len(STEP_SHARES) == len(FIRST_PART_SHARES) == pipeline.STEPS
 # Written into the install when a prepare finishes (recomplauncher.json's "done"), and
 # removed when one starts, so an interrupted build doesn't count as done.
 PREPARED_MARKER = "recomplauncher-prepared.txt"
+# BadInput's `which` -> the input's id in recomplauncher.json.
+INPUT_IDS = {"iso": "game", "title_update": "tu"}
 
 
 def run_prepare(args):
@@ -193,7 +197,7 @@ def run_prepare(args):
             log(text)
 
     def log(text):
-        # (No line of it to be taken for one of the launcher's own.)
+        # Lines that start like the launcher's own are indented, so build output is never read as one.
         for line in str(text).splitlines() or [""]:
             print("  " + line if line.startswith(("progress ", "wrong-input ")) else line)
 
@@ -213,7 +217,7 @@ def run_prepare(args):
         marker.write_text(f"{VERSION}\n", encoding="utf-8")
     except BadInput as e:
         reason = " ".join(str(e).split())
-        print(f"wrong-input {'tu' if e.which == 'title_update' else 'game'} {reason}")
+        print(f"wrong-input {INPUT_IDS[e.which]} {reason}")
         log(f"Error: {e}")
         return 1
     except InstallError as e:

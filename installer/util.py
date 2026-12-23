@@ -46,14 +46,15 @@ if IS_WINDOWS:
 
 # The release's portable .zip, unpacked (scripts/build_portable_zip.py): recomplauncher.json
 # at its top and this installer in its installer/ folder. The game is built into that
-# folder, and the build's tools and files are kept in it (PORTABLE_WORK), so the build
-# writes nothing outside it. None when run any other way.
+# folder, and the build keeps its tools and files in it (PORTABLE_WORK). None when run
+# any other way.
 MANIFEST_NAME = "recomplauncher.json"
 PORTABLE_ROOT = None
 if (BUNDLED and BUNDLE.absolute().parent.name == "installer"
         and (BUNDLE.absolute().parent.parent / MANIFEST_NAME).is_file()):
     PORTABLE_ROOT = BUNDLE.absolute().parent.parent
-# (RecompLauncher's {data}/cache: left out of its save backups.)
+# Under recompdata/cache, which RecompLauncher leaves out of its save backups (its
+# DEVELOPERS.md, "Paths").
 PORTABLE_WORK = PORTABLE_ROOT / "recompdata" / "cache" / "build" if PORTABLE_ROOT else None
 
 
@@ -114,7 +115,8 @@ class InstallError(Exception):
 
 
 class BadInput(InstallError):
-    """A file the player chose that isn't the right one: `which` is "iso" or "title_update"."""
+    """A file the player chose that isn't the right one: `which` is "iso" or "title_update"
+    (installer/__main__.py's INPUT_IDS gives their ids in recomplauncher.json)."""
 
     def __init__(self, which, message):
         super().__init__(message)

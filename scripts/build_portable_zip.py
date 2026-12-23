@@ -4,7 +4,7 @@ installer (dist/installer-engine/, built first by build_installer_engine.py, or 
 build_setup_exe.py) in its installer/ folder. Unpacked, it builds the game in its own
 folder, keeping the build's tools there too:
 
-    installer\\python.exe installer\\installer.pyz --recomplauncher-prepare --iso=<game.iso>
+    installer\\python.exe installer\\installer.pyz --recomplauncher-prepare --accept-msvc-license --iso=<game.iso>
 
 Run from a git checkout on Windows or Linux:
     python scripts/build_portable_zip.py [--skip-installer]
@@ -21,7 +21,8 @@ import build_installer_engine  # noqa: E402
 from installer.util import MANIFEST_NAME  # noqa: E402
 
 OUT = REPO / "dist" / "DAORecomp-Windows-x64.zip"
-# The folder of the zip the installer goes in (installer/util.py's PORTABLE_ROOT looks for it).
+# The folder of the zip the installer goes in: installer/util.py's PORTABLE_ROOT looks for
+# this name, and recomplauncher.json's prepare step runs from it (change them together).
 ENGINE_FOLDER = "installer"
 
 README = """Dragon Age: Origins Recompiled, portable (Windows)
@@ -34,7 +35,7 @@ RecompLauncher does it for you. Without it, open a command prompt here and run:
 (--accept-msvc-license accepts the license of Microsoft's C++ build tools, downloaded
 from Microsoft for the build: https://go.microsoft.com/fwlink/?LinkId=2086102)
 Then start DAORecomp.exe. The build's tools and files stay in recompdata\\cache\\build
-(about 12 GB); the game files from the disc go into game\\.
+(about 14 GB); the game files from the disc go into game\\.
 
 Most players use DAORecomp.exe from the release page instead, which installs the game with
 a window: https://github.com/96dot/Dragon-Age-Origins-Recomp/releases

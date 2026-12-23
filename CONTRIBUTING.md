@@ -242,7 +242,9 @@ What to run depends on the change:
   security (files, downloads, the network, memory patching).
 - A tag publishes a release: the *Installers* workflow builds `DAORecomp.exe` and
   publishes it (also as `DAORecomp-Installer.exe`, for launchers before v0.5.2), with the
-  Linux `DAORecomp-x86_64.AppImage` built around it.
+  Linux `DAORecomp-x86_64.AppImage` built around it and `DAORecomp-Windows-x64.zip`, the
+  same installer portable, for RecompLauncher (`recomplauncher.json`,
+  `scripts/build_portable_zip.py`).
 - `vX.Y.Z` is a release; `vX.Y.Z-dev.N` is a dev release, offered only to launchers on the
   Dev update channel. All 0.x releases are marked pre-release on GitHub; the tag decides
   the channel.

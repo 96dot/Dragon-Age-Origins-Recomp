@@ -93,7 +93,7 @@ namespace dao::launcher
     };
 
     // The installer's work folder, as installer/util.py has it (DAO_WORK_DIR, else
-    // %LOCALAPPDATA%\DAORecomp-build): the build tools, the build, the installer
-    // itself and setup's log.
+    // %LOCALAPPDATA%\DAORecomp-build; not its portable folder, which this program
+    // doesn't run): the build tools, the build, the installer itself and setup's log.
     std::filesystem::path InstallerWorkFolder();
 }
