@@ -185,8 +185,8 @@ namespace dao::mods
                         gameTables.Some()));
                 if (addins.count)
                     out.push_back(fmt::format("Has add-in content ({}) that the 360 version doesn't load as it "
-                                              "is. The launcher's Convert makes an add-in that extends the "
-                                              "main campaign load; new areas or campaigns can't.",
+                                              "is. For a PC mod, Convert makes add-ins that extend the main "
+                                              "campaign loadable; new areas or campaigns can't be loaded.",
                         addins.Some()));
                 if (programs.count)
                     out.push_back(fmt::format("Comes with programs ({}), which are for the PC version and don't "
@@ -496,9 +496,8 @@ namespace dao::mods
             const fs::path folder = modsRoot / FromUtf8(mods[i].folder);
             if (!mods[i].IsLoaded() || !HasAddins(folder))
                 continue;
-            kernel::ModContent package{ fmt::format("DAORECOMP_MOD_{:03}", i), folder / kAddinsFolder, mods[i].name };
-            if (content::IsContentName(package.fileName))
-                packages.push_back(std::move(package));
+            // (i is the mod's place in the whole list, disabled mods included.)
+            packages.push_back({ fmt::format("DAORECOMP_MOD_{:03}", i), folder / kAddinsFolder, mods[i].name });
         }
         kernel::SetModContent(std::move(packages));
     }

@@ -457,8 +457,8 @@ namespace dao::launcher
             ImGui::Spacing();
             WrappedBullet("Mods that change models, textures, items or tables usually work. Those in the PC "
                               "version's file formats need converting first: select one and press Convert.");
-            WrappedBullet("New areas and campaigns (add-ins), and menus or sounds made for the PC version, "
-                              "can't work here.");
+            WrappedBullet("Add-ins that extend the main campaign work once converted. New areas and campaigns, "
+                              "and menus or sounds made for the PC version, can't work here.");
             WrappedBullet("Any mod can make the game crash, look wrong or break a save. The launcher warns of "
                               "what it finds in a mod, but it can't catch everything.");
             WrappedBullet("Back up your saves before trying a mod: they're in userdata/content/.");

@@ -1029,6 +1029,7 @@ namespace dao::imp
                 }
                 else
                 {
+                    // Create or replace: refused, and the add-ins are unmounted.
                     VfsDeleteSymlink(root);
                     VfsUnmountDevice(device);
                 }
@@ -1038,7 +1039,8 @@ namespace dao::imp
                     flags, result);
                 if (dispositionOut)
                     *dispositionOut = open ? 2 : 0;
-                // Its manifest's LicenseMask is covered (see below).
+                // All licences, so its manifest's LicenseMask (see AddAddinsManifest in
+                // mods/convert/convert.cpp) is covered.
                 if (licenseOut)
                     *licenseOut = open ? 0xFFFFFFFF : 0;
                 return Finish(overlapped, result);

@@ -386,10 +386,11 @@ lost (the converter says which).
 
 PC add-ins (`.dazip` packages) that extend a campaign (`ExtendedModuleUID` in their
 `Manifest.xml`, such as *Extra Dog Slot*) are converted into the mod's `addins/` folder:
-`addins/manifest.xml` in the Xbox 360 version's format (the PC's, with a `LicenseMask`) and
+`addins/manifest.xml` in the Xbox 360 version's format (written from the PC manifest's UID,
+name, extended module, priority, title, description and type, each with `LicenseMask="1"`) and
 each add-in's files in `addins/<UID>/core/` and `module/` (its archives unpacked into
 `override/`, which the game reads loose files from). The game is offered each enabled mod's
-`addins/` as a downloadable-content package (named `DAORECOMP_MOD_<n>`, mounted read-only)
+`addins/` as a downloadable-content package (named `DAORECOMP_MOD_<nnn>` after the mod's place in the list, mounted read-only)
 and loads the add-ins from it as it does official DLC: their module scripts, variables and
 talk tables. Add-ins with modules of their own (new areas or campaigns) are still left out.
 
