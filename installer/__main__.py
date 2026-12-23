@@ -3,10 +3,12 @@
 import argparse
 import json
 import os
+import re
 import sys
+from pathlib import Path
 
 from . import deps, pipeline, toolchain
-from .util import BUNDLED, IS_WINDOWS, VERSION, InstallError, Reporter
+from .util import BUNDLED, IS_WINDOWS, PORTABLE_ROOT, VERSION, BadInput, InstallError, Reporter
 
 
 def ask_license():
@@ -43,12 +45,18 @@ def main():
                              "(the launcher's Update)")
     parser.add_argument("--progress-json", action="store_true",
                         help="for the launcher: no questions, and one JSON object per output line")
+    parser.add_argument("--recomplauncher-prepare", action="store_true",
+                        help="for RecompLauncher (the prepare step in recomplauncher.json): no window or questions, "
+                             "builds into --dest (default: the portable folder this installer is in) and prints "
+                             "'progress <0..1> <text>' lines")
     parser.add_argument("--version", action="version", version=VERSION)
     args = parser.parse_args()
     if args.update and not args.gui:
         parser.error("--update goes with --gui (on the command line, --dest alone updates)")
     if args.progress_json:
         return run_for_launcher(args)
+    if args.recomplauncher_prepare:
+        return run_prepare(args)
 
     if args.gui or not (args.iso or args.dest or args.prepare_only):
         # (The bundled installer's Python has no Tkinter: the launcher is its window.)
@@ -115,6 +123,77 @@ def run_for_launcher(args):
         emit(error=f"The installer failed: {type(e).__name__}: {e}")
         return 1
     emit(done=str(launch))
+    return 0
+
+
+# How much of the whole each of pipeline.run_all's steps is, roughly (its time on a
+# first build), for one progress bar: checking, extracting, sources and tools, the
+# compiler, the recompiler and recompiling, building the game, installing.
+STEP_SHARES = (0.02, 0.08, 0.15, 0.10, 0.15, 0.45, 0.05)
+# Written into the install when a prepare finishes (recomplauncher.json's "done"), and
+# removed when one starts, so an interrupted build doesn't count as done.
+PREPARED_MARKER = "recomplauncher-prepared.txt"
+
+
+def run_prepare(args):
+    """RecompLauncher's prepare step: builds the game into its folder, printing one line
+    per change of progress, "progress <0..1> <text>", the build's output between them, and
+    on failure the reason last (with "wrong-input <id> <reason>" before it when a file the
+    player chose is the wrong one). No questions: the license is accepted with
+    --accept-msvc-license (the launcher's tick) or on an earlier run."""
+    # Its lines are read as UTF-8 whatever the console's code page.
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
+    dest = Path(args.dest) if args.dest else PORTABLE_ROOT
+    if dest is None:
+        print("No install folder: give --dest, or run the installer from the portable folder.")
+        return 2
+    marker = dest / PREPARED_MARKER
+    state = {"step": 1, "text": "Starting", "shown": -1.0}
+
+    def show(fraction, force=False):
+        step = state["step"]
+        value = sum(STEP_SHARES[:step - 1]) + STEP_SHARES[step - 1] * min(max(fraction, 0.0), 1.0)
+        # Never backwards (a step's second part starts again from 0); at most 1 in 200.
+        value = min(max(value, state["shown"]), 1.0)
+        if force or value - state["shown"] >= 0.005:
+            state["shown"] = value
+            print(f"progress {value:.3f} {state['text']}")
+
+    def status(text):
+        match = re.match(r"\[(\d+)/(\d+)\]\s*(.*)", text)
+        if match and 1 <= int(match.group(1)) <= len(STEP_SHARES):
+            state["step"], state["text"] = int(match.group(1)), match.group(3)
+            show(0.0, force=True)
+        else:
+            log(text)
+
+    def log(text):
+        # (Not to be taken for the launcher's own lines.)
+        if text.startswith(("progress ", "wrong-input ")):
+            text = "  " + text
+        print(text)
+
+    options = pipeline.Options(iso=args.iso, dest=dest, title_update=args.title_update,
+                               accept_license=args.accept_msvc_license or toolchain.winsysroot_ready(),
+                               llvm=args.llvm, jobs=args.jobs)
+    reporter = Reporter(log=log, status=status, progress=lambda fraction: show(fraction or 0.0))
+    try:
+        marker.unlink(missing_ok=True)
+        pipeline.run_all(reporter, options)
+        marker.write_text(f"{VERSION}\n", encoding="utf-8")
+    except BadInput as e:
+        print(f"wrong-input {'tu' if e.which == 'title_update' else 'game'} {e}")
+        print(f"Error: {e}")
+        return 1
+    except InstallError as e:
+        print(f"Error: {e}")
+        return 1
+    except Exception as e:  # the launcher shows the last lines: the reason goes there
+        print(f"Error: the build failed: {type(e).__name__}: {e}")
+        return 1
+    state["text"] = "Done"
+    show(1.0, force=True)
     return 0
 
 

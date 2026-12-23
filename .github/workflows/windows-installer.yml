@@ -1,6 +1,8 @@
-# Builds what players download: DAORecomp.exe (the launcher with the installer in it)
-# and, around it, the Linux AppImage (DAORecomp-x86_64.AppImage, which runs it with Proton).
-# Run it from the Actions tab (both are artifacts of the run), or push a version tag
+# Builds what players download: DAORecomp.exe (the launcher with the installer in it),
+# around it the Linux AppImage (DAORecomp-x86_64.AppImage, which runs it with Proton),
+# and DAORecomp-Windows-x64.zip (the same installer, portable: it builds the game in the
+# folder it's unpacked to, as RecompLauncher runs it).
+# Run it from the Actions tab (all are artifacts of the run), or push a version tag
 # to publish it on a release, as the launcher's update check reads them: vX.Y.Z for a
 # release, vX.Y.Z-dev.N for a dev release (a test build on the way to vX.Y.Z, offered
 # only to launchers on the dev update channel).
@@ -35,12 +37,17 @@ jobs:
       - name: Name it for older launchers
         shell: bash
         run: cp dist/DAORecomp.exe dist/DAORecomp-Installer.exe
+      # The portable zip, with the installer built above (its recomplauncher.json says
+      # how RecompLauncher runs it).
+      - name: Build the portable zip
+        run: python scripts/build_portable_zip.py --skip-installer
       - uses: actions/upload-artifact@v5
         with:
           name: DAORecomp
           path: |
             dist/DAORecomp.exe
             dist/DAORecomp-Installer.exe
+            dist/DAORecomp-Windows-x64.zip
 
   # The AppImage around that same exe (its tools are pinned downloads, run without FUSE).
   appimage:
@@ -89,5 +96,5 @@ jobs:
           flags=""
           [[ "$TAG" == v0.* || ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] && flags="--prerelease"
           gh release create "$TAG" dist/DAORecomp.exe dist/DAORecomp-Installer.exe \
-            dist/DAORecomp-x86_64.AppImage --repo "$REPO" \
+            dist/DAORecomp-x86_64.AppImage dist/DAORecomp-Windows-x64.zip --repo "$REPO" \
             --generate-notes $flags

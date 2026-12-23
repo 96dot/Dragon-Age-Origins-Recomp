@@ -13,8 +13,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from . import deps, shortcuts, sources, toolchain
-from .util import (BUNDLE, EXE, BUNDLED, GIT, IS_WINDOWS, REPO, SCRIPTS, SOURCE, VERSION, InstallError, check_host,
-                   clean_env, human_size, run)
+from .util import (BUNDLE, EXE, BUNDLED, GIT, IS_WINDOWS, REPO, SCRIPTS, SOURCE, VERSION, BadInput, InstallError,
+                   check_host, clean_env, human_size, run)
 
 sys.path.insert(0, SCRIPTS)
 import patch_recompiler  # noqa: E402
@@ -122,15 +122,15 @@ def _file_sha1(path):
 
 def check_iso(reporter, iso):
     if not iso.is_file():
-        raise InstallError(f"{iso} is not a file.")
+        raise BadInput("iso", f"{iso} is not a file.")
     try:
         sha1 = _iso_xex_sha1(iso)
     except (ValueError, OSError) as e:
-        raise InstallError(f"{iso}: {e}")
+        raise BadInput("iso", f"{iso}: {e}")
     if sha1 is None:
-        raise InstallError(f"{iso} has no default.xex; it is not an Xbox 360 game disc image.")
+        raise BadInput("iso", f"{iso} has no default.xex; it is not an Xbox 360 game disc image.")
     if sha1 != deps.GAME_XEX_SHA1:
-        raise InstallError(f"{iso} is not the supported game: this recompilation is made for "
+        raise BadInput("iso", f"{iso} is not the supported game: this recompilation is made for "
                            f"{deps.GAME_TITLE} and its default.xex differs (SHA-1 {sha1}).")
     reporter.log(f"{iso.name}: {deps.GAME_TITLE}")
 
@@ -221,10 +221,11 @@ def install_title_update(reporter, package, update):
     try:
         with stfs.Package(package) as pkg:
             if pkg.title_id != deps.GAME_TITLE_ID or pkg.content_type != stfs.CONTENT_INSTALLER:
-                raise InstallError(f"{package.name} is not a title update for {deps.GAME_TITLE}.")
+                raise BadInput("title_update", f"{package.name} is not a title update for {deps.GAME_TITLE}.")
             if pkg.media_id != deps.GAME_MEDIA_ID:
-                raise InstallError(f"{package.name} is the title update for another edition of the game (disc "
-                                   f"{pkg.media_id:08X}); yours needs the one for disc {deps.GAME_MEDIA_ID:08X}.")
+                raise BadInput("title_update",
+                               f"{package.name} is the title update for another edition of the game (disc "
+                               f"{pkg.media_id:08X}); yours needs the one for disc {deps.GAME_MEDIA_ID:08X}.")
             _remove_folder(work)
             reporter.log(f"Extracting {pkg.display_name} ({len(pkg.files)} files) to {update}")
 
@@ -234,14 +235,14 @@ def install_title_update(reporter, package, update):
 
             pkg.extract(work, progress)
     except stfs.Error as e:
-        raise InstallError(f"{package.name}: {e}.")
+        raise BadInput("title_update", f"{package.name}: {e}.")
     except OSError as e:
         raise InstallError(f"Can't extract {package} to {work}: {e}")
     xexp = work / "default.xexp"
     number = deps.TU_XEXP_SHA1S.get(_file_sha1(xexp), 0) if xexp.is_file() else 0
     if not number:
         _remove_folder(work)
-        raise InstallError(f"{package.name} is not Title Update 6 or 7, the ones the game is made for.")
+        raise BadInput("title_update", f"{package.name} is not Title Update 6 or 7, the ones the game is made for.")
     if number <= installed:
         _remove_folder(work)
         reporter.log(f"Title Update {installed} is already installed in {update}.")

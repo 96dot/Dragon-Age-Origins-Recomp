@@ -44,9 +44,24 @@ if IS_WINDOWS:
     _kernel32.CloseHandle.argtypes = (wintypes.HANDLE,)
 
 
+# The release's portable .zip, unpacked (scripts/build_portable_zip.py): recomplauncher.json
+# at its top and this installer in its installer/ folder. The game is built into that
+# folder, and the build's tools and files are kept in it (PORTABLE_WORK), so nothing
+# lands outside it. None when run any other way.
+MANIFEST_NAME = "recomplauncher.json"
+PORTABLE_ROOT = None
+if (BUNDLED and BUNDLE.absolute().parent.name == "installer"
+        and (BUNDLE.absolute().parent.parent / MANIFEST_NAME).is_file()):
+    PORTABLE_ROOT = BUNDLE.absolute().parent.parent
+# (RecompLauncher's {data}/cache: left out of its save backups.)
+PORTABLE_WORK = PORTABLE_ROOT / "recompdata" / "cache" / "build" if PORTABLE_ROOT else None
+
+
 def _work_root():
     if os.environ.get("DAO_WORK_DIR"):
         return Path(os.environ["DAO_WORK_DIR"]).expanduser().absolute()
+    if PORTABLE_WORK:
+        return PORTABLE_WORK
     if not BUNDLED:
         return Path(__file__).resolve().parent.parent  # the repository checkout
     base = os.environ.get("LOCALAPPDATA") if IS_WINDOWS else None
@@ -96,6 +111,14 @@ VERSION = _version()
 
 class InstallError(Exception):
     """A failure with a message meant for the user."""
+
+
+class BadInput(InstallError):
+    """A file the player chose that isn't the right one: `which` is "iso" or "title_update"."""
+
+    def __init__(self, which, message):
+        super().__init__(message)
+        self.which = which
 
 
 class Cancelled(InstallError):

@@ -284,6 +284,11 @@ namespace dao::launcher
                 HelpText("A build from source: it's updated by building the source, not from the releases.");
                 return;
             }
+            if (Updater::Managed())
+            {
+                HelpText("RecompLauncher keeps this up to date.");
+                return;
+            }
             ImGui::Checkbox("Check for updates when the launcher opens", &st.settings.checkForUpdates);
             Updater& updater = *st.updater;
             // (Not while a check or download runs, or an installer is ready: each is

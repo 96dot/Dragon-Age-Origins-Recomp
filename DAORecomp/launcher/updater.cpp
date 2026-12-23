@@ -186,7 +186,7 @@ namespace dao::launcher
         // Updates go into an install made by the installer (its game files are
         // what it rebuilds from): on Windows, and under Proton from the Linux
         // AppImage (other Wine/Proton setups can't run the installer).
-        installable_ = (!IsUnderWine() || appimage::Active()) && IsInstalledGame(installRoot_);
+        installable_ = !Managed() && (!IsUnderWine() || appimage::Active()) && IsInstalledGame(installRoot_);
         // The last update's installer (it may still be closing, then it goes next time).
         std::error_code ec;
         if (installable_)
@@ -203,10 +203,16 @@ namespace dao::launcher
         return ParseVersion(Version()).has_value();
     }
 
+    bool Updater::Managed()
+    {
+        const wchar_t* value = _wgetenv(L"RECOMPLAUNCHER");
+        return value && wcscmp(value, L"1") == 0;
+    }
+
     void Updater::Check(UpdateChannel channel)
     {
         const State state = shared_->state;
-        if (!IsRelease() || state == State::Checking || state == State::Downloading || state == State::Ready)
+        if (!IsRelease() || Managed() || state == State::Checking || state == State::Downloading || state == State::Ready)
             return;
         {
             std::lock_guard lock(shared_->mutex);

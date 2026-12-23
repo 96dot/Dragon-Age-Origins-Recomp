@@ -1,0 +1,76 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "repo": "96dot/Dragon-Age-Origins-Recomp",
+  "name": "Dragon Age: Origins Recompiled",
+  "inputs": [
+    {
+      "id": "game",
+      "role": "game",
+      "label": "Dragon Age: Origins (Xbox 360) disc image",
+      "help": "Your own copy of the Xbox 360 disc, as an .iso file. It's needed for the first build only: its game files are kept in the game folder.",
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "iso"
+          ]
+        }
+      ],
+      "check": {
+        "ids": [
+          "454108C0"
+        ]
+      }
+    },
+    {
+      "id": "tu",
+      "role": "other",
+      "optional": true,
+      "label": "Title Update 6 or 7 (optional)",
+      "help": "The game's title update package (a file named TU_...). Awakening and the DLC campaigns need it. Once added it's kept in the game folder.",
+      "formats": [
+        {
+          "type": "file"
+        }
+      ]
+    }
+  ],
+  "prepare": {
+    "label": "Building the game from your disc",
+    "program": [
+      "installer/python.exe"
+    ],
+    "args": [
+      "{install}/installer/installer.pyz",
+      "--recomplauncher-prepare",
+      "--iso={input:game}",
+      "--title-update={input:tu}"
+    ],
+    "done": [
+      "{install}/recomplauncher-prepared.txt",
+      "{install}/game/dao-extracted.txt"
+    ],
+    "keeps_copy": true,
+    "options": [
+      {
+        "id": "msvc",
+        "label": "Download Microsoft's C++ build tools for the build",
+        "note": "The game is compiled on your PC with Microsoft's Visual C++ runtime headers, libraries and Windows SDK, downloaded from Microsoft.",
+        "args": [
+          "--accept-msvc-license"
+        ],
+        "license": {
+          "name": "Microsoft Visual C++ build tools license",
+          "url": "https://go.microsoft.com/fwlink/?LinkId=2086102"
+        },
+        "required": true
+      }
+    ]
+  },
+  "start": {
+    "program": [
+      "DAORecomp.exe"
+    ]
+  }
+}
