@@ -61,6 +61,14 @@ namespace dao::mods::gff
             return type == kU8 && !itemFlags;
         }
 
+        // A generic field holding a plain string: its ref points at the string itself (its
+        // count, then its code units), as in the game's own files (singleplayer.cif), not at
+        // a slot holding a ref to it.
+        bool IsGenericString(uint16_t type, uint16_t flags)
+        {
+            return type == kString && !flags;
+        }
+
         class Reader
         {
         public:
@@ -161,10 +169,8 @@ namespace dao::mods::gff
                     value.flags = uint16_t(typeFlags >> 16);
                     if (ref == kNull)
                         return value;
-                    if (value.type == kString && !value.flags)
+                    if (IsGenericString(value.type, value.flags))
                     {
-                        // A generic string's ref is the string itself (its count, then its code
-                        // units), not a slot holding a ref to it: so the game's own files have it.
                         Spend(sizeof(Value));
                         Value text;
                         text.kind = Value::Kind::String;
@@ -338,7 +344,7 @@ namespace dao::mods::gff
                     Put32(at, v.type | uint32_t(v.flags) << 16);
                     if (v.items.empty())
                         return Put32(at + 4, kNull);
-                    if (v.type == kString && !v.flags)   // the string itself (see Reader)
+                    if (IsGenericString(v.type, v.flags))
                         return WriteString(v.items[0].kind == Value::Kind::String ? &v.items[0].text : nullptr, at + 4);
                     const size_t base = Alloc(SlotSize(v.type, v.flags, templates_), BlockAlign(v.type, v.flags));
                     Put32(at + 4, uint32_t(base));
