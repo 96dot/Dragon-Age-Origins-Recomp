@@ -42,7 +42,7 @@ Mods for the PC version
 -----------------------
 Most mods are made for the PC version, and not all of them can work on this one.
 The launcher warns of what it finds in a mod that may not work (select the mod
-to see the warnings), such as menus or sounds made for the PC, add-in areas and
+to see the warnings), such as menus or sounds made for the PC, new areas and
 campaigns, scripts newer than the game's, whole game tables, programs and very
 large textures (converting shrinks those). It shows a notice about this the first time the Mods page opens.
 
@@ -66,3 +66,10 @@ another order, keep the game's face shapes: the mod's textures and models for
 those faces work, its changes to their shape can't. The mod's PC files are
 moved to mods/.originals/<mod folder>/, keeping their paths, so you can undo it
 by moving them back.
+
+Add-ins (.dazip packages with a Manifest.xml, such as Extra Dog Slot) that
+extend the main campaign are converted too: their files go to the mod's
+addins/ folder, with a manifest the Xbox 360 version reads, and the game loads
+them as it does downloadable content while the mod is enabled. Add-ins that
+add new areas or a whole campaign of their own can't be loaded; their other
+files are still used.

@@ -4,6 +4,8 @@
 #include <shellapi.h>
 
 #ifndef DAO_LAUNCHER_ONLY
+#include "content/content.h"
+#include "kernel/mod_content.h"
 #include "kernel/vfs.h"
 #endif
 #include "mods/mod_files.h"
@@ -182,8 +184,9 @@ namespace dao::mods
                                               "the 360 version's and undo other mods' changes to them.",
                         gameTables.Some()));
                 if (addins.count)
-                    out.push_back(fmt::format("Has add-in content ({}): new areas or a campaign, which the 360 "
-                                              "version can't load.",
+                    out.push_back(fmt::format("Has add-in content ({}) that the 360 version doesn't load as it "
+                                              "is. The launcher's Convert makes an add-in that extends the "
+                                              "main campaign load; new areas or campaigns can't.",
                         addins.Some()));
                 if (programs.count)
                     out.push_back(fmt::format("Comes with programs ({}), which are for the PC version and don't "
@@ -216,6 +219,12 @@ namespace dao::mods
             if (parts[i] == "addins" && parts[i + 2] == "module")
                 return true;
         return false;
+    }
+
+    bool HasAddins(const fs::path& modFolder)
+    {
+        std::error_code ec;
+        return fs::is_regular_file(modFolder / kAddinsFolder / kAddinsManifest, ec);
     }
 
     namespace
@@ -257,6 +266,8 @@ namespace dao::mods
         ReadModToml(manifest, info);
 
         const bool full = detail == Detail::Full;
+        // Its add-ins (addins/ at its top) are loaded, as DLC is.
+        const bool addins = full && HasAddins(dir);
         Findings found;
         std::unordered_set<std::string> changes;
         std::error_code ec;
@@ -285,7 +296,8 @@ namespace dao::mods
             const std::string path = WideToUtf8(relative.generic_wstring());
             const std::string name = Lower(Utf8(relative.filename()));
             const std::string top = Lower(Utf8(*relative.begin()));
-            if (!relative.has_parent_path() || (top != "packages" && top != "modules"))
+            const bool inAddins = addins && top == kAddinsFolder && relative.has_parent_path();
+            if (!relative.has_parent_path() || (top != "packages" && top != "modules" && !inAddins))
                 found.outside.Add(path);
             if (extension == ".gfx")
                 found.menus.Add(path);
@@ -308,7 +320,7 @@ namespace dao::mods
                 found.gameTables.Add(path);
             else if (IsProgram(extension))
                 found.programs.Add(path);
-            if (IsInAddinModule(relative))
+            if (IsInAddinModule(relative) && !inAddins)
                 found.addins.Add(path);
             if (extension == ".xds" || extension == ".dds")
             {
@@ -316,7 +328,11 @@ namespace dao::mods
                     found.largeTextures.Add(path, size);
             }
 
-            std::string change = ChangeOf(relative);
+            // (An add-in's override folders are its own: the game finds its files by path. Each
+            // mod's add-ins' manifest is its own DLC package's, so changes nothing of another's.)
+            if (inAddins && Lower(path) == fmt::format("{}/{}", kAddinsFolder, kAddinsManifest))
+                continue;
+            std::string change = inAddins ? Lower(path) : ChangeOf(relative);
             if (!changes.insert(change).second)
                 found.twice.Add(path);
             else
@@ -472,6 +488,19 @@ namespace dao::mods
         }
         LOGI("Mods: {} enabled", overlays.size());
         kernel::VfsSetOverlays("\\Device\\Cdrom0", std::move(overlays));
+
+        // Their add-ins, each mod's as a DLC package named for its place in the load order.
+        std::vector<kernel::ModContent> packages;
+        for (size_t i = 0; i < mods.size(); ++i)
+        {
+            const fs::path folder = modsRoot / FromUtf8(mods[i].folder);
+            if (!mods[i].IsLoaded() || !HasAddins(folder))
+                continue;
+            kernel::ModContent package{ fmt::format("DAORECOMP_MOD_{:03}", i), folder / kAddinsFolder, mods[i].name };
+            if (content::IsContentName(package.fileName))
+                packages.push_back(std::move(package));
+        }
+        kernel::SetModContent(std::move(packages));
     }
 #endif
 }

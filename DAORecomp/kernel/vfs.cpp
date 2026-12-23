@@ -63,13 +63,13 @@ namespace dao::kernel
         VfsCreateSymlink("e:", "\\Device\\Harddisk0\\Partition1");
     }
 
-    void VfsMountDevice(const std::string& devicePath, const fs::path& hostRoot)
+    void VfsMountDevice(const std::string& devicePath, const fs::path& hostRoot, bool readOnly)
     {
         std::lock_guard lock(s_vfsMutex);
         const std::string key = Lower(Normalize(devicePath));
         std::erase_if(s_devices, [&](const Device& d) { return d.path == key; });
         // The disc and the title update, as on the console.
-        const bool readOnly = key == "\\device\\cdrom0" || key == "\\device\\update";
+        readOnly = readOnly || key == "\\device\\cdrom0" || key == "\\device\\update";
         s_devices.push_back({ key, hostRoot, readOnly });
         // Longest prefix first.
         std::sort(s_devices.begin(), s_devices.end(),

@@ -14,8 +14,9 @@ namespace dao::kernel
 {
     void VfsInit(const std::filesystem::path& gameRoot, const std::filesystem::path& userRoot);
 
-    // Maps a guest device path (e.g. "\Device\Cdrom0") to a host directory.
-    void VfsMountDevice(const std::string& devicePath, const std::filesystem::path& hostRoot);
+    // Maps a guest device path (e.g. "\Device\Cdrom0") to a host directory. The disc
+    // and the title update are always read-only.
+    void VfsMountDevice(const std::string& devicePath, const std::filesystem::path& hostRoot, bool readOnly = false);
     void VfsUnmountDevice(const std::string& devicePath);
 
     // "game:" -> "\Device\Cdrom0". Names are case-insensitive.
@@ -35,7 +36,7 @@ namespace dao::kernel
     // then the device's own path), for merged directory listings.
     std::vector<std::filesystem::path> VfsResolveAll(std::string_view guestPath);
 
-    // Is this host path under a read-only (disc) device?
+    // Is this host path under a read-only device (the disc, or a mod's add-ins)?
     bool VfsIsReadOnly(const std::filesystem::path& hostPath);
 
     const std::filesystem::path& VfsGameRoot();

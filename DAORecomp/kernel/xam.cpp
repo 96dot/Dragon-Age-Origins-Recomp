@@ -10,6 +10,7 @@
 #include "files.h"
 #include "kernel/console_config.h"
 #include "kernel/game_exit.h"
+#include "kernel/mod_content.h"
 
 #include "gpu/video.h"
 #include "gpu/xenia_host.h"
@@ -767,6 +768,15 @@ namespace dao::imp
     // Saves being written (root -> save name): each has a <name>.writing file in
     // save_backups until the game closes it.
     static std::unordered_map<std::string, std::string> s_savesWriting;
+    // Mods' add-ins, offered as DLC packages (kernel/mod_content.h).
+    static std::vector<ModContent> s_modContent;
+
+    static const ModContent* FindModContent(std::string_view fileName)
+    {
+        const auto it = std::ranges::find_if(s_modContent,
+            [&](const ModContent& package) { return Lower(package.fileName) == Lower(fileName); });
+        return it != s_modContent.end() ? &*it : nullptr;
+    }
 
     static fs::path SaveBackups()
     {
@@ -997,6 +1007,43 @@ namespace dao::imp
             LOGW("XamContentCreateEx: refused the content name '{}'", fileName);
             return X_ERROR_INVALID_PARAMETER;
         }
+        if (data->contentType == content::kContentMarketplace)
+        {
+            std::unique_lock lock(s_contentMutex);
+            if (const ModContent* package = FindModContent(fileName))
+            {
+                // A mod's add-ins: mounted read-only as they are, never created or replaced.
+                const uint32_t mode = flags & 0xF;
+                const bool open = mode == 3 || mode == 4;   // open existing, open always
+                const std::string device = "\\Device\\Content\\" + root.substr(0, root.size() - 1);
+                if (auto it = s_savesWriting.find(root); it != s_savesWriting.end())
+                {
+                    std::error_code ec;
+                    fs::remove(WritingMarker(it->second), ec);
+                    s_savesWriting.erase(it);
+                }
+                if (open)
+                {
+                    VfsMountDevice(device, package->folder, true);
+                    VfsCreateSymlink(root, device);
+                }
+                else
+                {
+                    VfsDeleteSymlink(root);
+                    VfsUnmountDevice(device);
+                }
+                lock.unlock();
+                const uint32_t result = open ? X_ERROR_SUCCESS : X_ERROR_ACCESS_DENIED;
+                LOGI("XamContentCreateEx({}, '{}', '{}', flags {:#x}): a mod's add-ins -> {}", user, root, fileName,
+                    flags, result);
+                if (dispositionOut)
+                    *dispositionOut = open ? 2 : 0;
+                // Its manifest's LicenseMask is covered (see below).
+                if (licenseOut)
+                    *licenseOut = open ? 0xFFFFFFFF : 0;
+                return Finish(overlapped, result);
+            }
+        }
         const fs::path path = ContentPath(data->contentType, fileName);
         const bool save = data->contentType == content::kContentSave;
 
@@ -1132,7 +1179,9 @@ namespace dao::imp
         for (auto& entry : fs::directory_iterator(dir, ec))
         {
             const std::optional<std::string> guestName = dao::ToAnsi(entry.path().filename());
-            if (!entry.is_directory(ec) || !guestName)
+            // (A mod's add-ins of the same name are listed instead, below.)
+            if (!entry.is_directory(ec) || !guestName ||
+                (contentType == content::kContentMarketplace && FindModContent(*guestName)))
                 continue;
             XCONTENT_DATA item{};
             item.deviceId = kHddDeviceId;
@@ -1148,6 +1197,23 @@ namespace dao::imp
             const size_t at = e->items.size();
             e->items.resize(at + sizeof(item));
             memcpy(e->items.data() + at, &item, sizeof(item));
+        }
+        if (contentType == content::kContentMarketplace)
+        {
+            std::lock_guard lock(s_contentMutex);
+            for (const ModContent& package : s_modContent)
+            {
+                XCONTENT_DATA item{};
+                item.deviceId = kHddDeviceId;
+                item.contentType = contentType;
+                memcpy(item.fileName, package.fileName.data(), std::min(package.fileName.size(), sizeof(item.fileName)));
+                const std::wstring name = FromUtf8(package.displayName).native();
+                for (size_t i = 0; i < name.size() && i + 1 < std::size(item.displayName); ++i)
+                    item.displayName[i] = uint16_t(name[i]);
+                const size_t at = e->items.size();
+                e->items.resize(at + sizeof(item));
+                memcpy(e->items.data() + at, &item, sizeof(item));
+            }
         }
         LOGI("XamContentCreateEnumerator(type {:08X}) -> {} items", contentType, e->Count());
         *handleOut = CreateHandle(e);
@@ -1375,6 +1441,14 @@ namespace dao::imp
 
 namespace dao::kernel
 {
+    void SetModContent(std::vector<ModContent> packages)
+    {
+        std::lock_guard lock(imp::s_contentMutex);
+        for (const ModContent& package : packages)
+            LOGI("Mods: {}'s add-ins offered as downloadable content '{}'", package.displayName, package.fileName);
+        imp::s_modContent = std::move(packages);
+    }
+
     void ExitGame(uint32_t exitCode)
     {
         // The wait is capped: a save the game never closes is only marked unclean, and

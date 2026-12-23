@@ -15,6 +15,11 @@
 // Other things in a mod that may not work on this version (PC menus, PC sound
 // banks, add-in modules, files the game won't see, ...) are found the same way and
 // shown in the launcher as warnings; the mod is still loaded.
+//
+// A mod's add-ins (PC add-ins that extend a campaign, converted: see
+// convert/convert.h) are in its addins/ folder: addins/manifest.xml lists them in
+// the 360 version's manifest format, with each one's files in addins/<UID>/. The
+// game loads them as it does a DLC package (kernel/mod_content.h).
 
 #include "settings.h"
 
@@ -84,10 +89,16 @@ namespace dao::mods
     // False, and why in `error`, if it didn't.
     bool RecycleMod(const std::filesystem::path& modsRoot, const std::string& folder, std::string& error);
 
-    // Whether a path in a mod or package is in an add-in's module (addins/<id>/module/):
-    // a new area or campaign, which the Xbox 360 version can't load.
+    // Whether a path in a mod or package is in an add-in's module (addins/<id>/module/).
     bool IsInAddinModule(const std::filesystem::path& relative);
 
-    // Layers the enabled mods over the disc device (not those for the PC version).
+    // A mod's add-ins folder, and its manifest (see above).
+    constexpr char kAddinsFolder[] = "addins";
+    constexpr char kAddinsManifest[] = "manifest.xml";
+    // Whether a mod folder has add-ins the game loads (addins/manifest.xml).
+    bool HasAddins(const std::filesystem::path& modFolder);
+
+    // Layers the enabled mods over the disc device (not those for the PC version), and
+    // offers their add-ins to the game.
     void Apply(const std::filesystem::path& modsRoot, const std::vector<ModInfo>& mods);
 }
