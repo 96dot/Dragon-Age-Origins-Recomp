@@ -32,6 +32,18 @@ namespace dao
             MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, text.data(), int(text.size()), nullptr, 0) > 0;
     }
 
+    // UTF-8 `text` cut to at most `bytes`, not in the middle of a character.
+    inline std::string Truncate(std::string text, size_t bytes)
+    {
+        if (text.size() > bytes)
+        {
+            while (bytes > 0 && (uint8_t(text[bytes]) & 0xC0) == 0x80)
+                bytes--;
+            text.resize(bytes);
+        }
+        return text;
+    }
+
     inline std::string Utf8(const std::filesystem::path& path)
     {
         return WideToUtf8(path.native());

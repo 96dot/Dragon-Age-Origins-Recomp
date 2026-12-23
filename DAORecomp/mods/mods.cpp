@@ -328,7 +328,10 @@ namespace dao::mods
                     found.largeTextures.Add(path, size);
             }
 
-            // (An add-in's override folders are its own: the game finds its files by path.)
+            // (An add-in's override folders are its own: the game finds its files by path. Each
+            // mod's add-ins' manifest is its own DLC package's, so changes nothing of another's.)
+            if (inAddins && Lower(path) == fmt::format("{}/{}", kAddinsFolder, kAddinsManifest))
+                continue;
             std::string change = inAddins ? Lower(path) : ChangeOf(relative);
             if (!changes.insert(change).second)
                 found.twice.Add(path);

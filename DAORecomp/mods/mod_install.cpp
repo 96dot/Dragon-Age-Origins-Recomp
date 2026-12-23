@@ -70,18 +70,6 @@ namespace dao::mods
             return entry.symlink_status(ec).type() == fs::file_type::regular;
         }
 
-        // `text` cut to at most `bytes`, not in the middle of a character.
-        std::string Truncate(std::string text, size_t bytes)
-        {
-            if (text.size() > bytes)
-            {
-                while (bytes > 0 && (uint8_t(text[bytes]) & 0xC0) == 0x80)
-                    bytes--;
-                text.resize(bytes);
-            }
-            return text;
-        }
-
         fs::path TarPath()
         {
             wchar_t system[MAX_PATH];

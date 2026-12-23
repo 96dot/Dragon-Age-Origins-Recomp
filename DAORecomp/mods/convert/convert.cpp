@@ -136,6 +136,12 @@ namespace dao::mods
             return to == std::string_view::npos ? std::string_view() : xml.substr(from, to - from);
         }
 
+        // Whether two paths are the same file on Windows (case aside).
+        bool SamePath(const fs::path& a, const fs::path& b)
+        {
+            return _wcsicmp(a.c_str(), b.c_str()) == 0;
+        }
+
         std::string FourccText(const gff::Fourcc& f)
         {
             return std::string(f.data(), 4);
@@ -763,14 +769,22 @@ namespace dao::mods
                     result_.problems.push_back(fmt::format("Can't list the mod's files: {}", ec.message()));
                     return;
                 }
-                // A PC package added as a mod keeps its manifest at the top.
+                // A PC package added as a mod keeps its manifest at the top; a mod converted
+                // before has its add-ins' manifest (whose add-ins stay listed if their
+                // folders are still there: see AddAddinsManifest).
                 for (const fs::path& path : files)
                 {
+                    const fs::path relative = path.lexically_relative(mod_);
                     if (path.parent_path() == mod_ && Lower(Utf8(path.filename())) == "manifest.xml")
                     {
                         ReadAddins(path);
                         if (!manifest_)
                             manifest_ = path;
+                    }
+                    else if (SamePath(relative, fs::path(kAddinsFolder) / kAddinsManifest))
+                    {
+                        ReadAddins(path);
+                        addinsManifest_ = path;
                     }
                 }
                 // Loose files first, so they win over archives' and packages' of the same name.
@@ -792,7 +806,7 @@ namespace dao::mods
                             aside_.push_back(path);
                             addinArchives.emplace_back(path, target->parent_path());
                         }
-                        else if (*target != path || IsPcGff(head) || extension == ".dds")
+                        else if (!SamePath(*target, path) || IsPcGff(head) || extension == ".dds")
                         {
                             aside_.push_back(path);
                             AddAddinFile(path, -1, 0, Relative(path, mod_), *target);
@@ -837,10 +851,7 @@ namespace dao::mods
                     AddArchive(path, into, Relative(path, mod_));
                 }
                 for (const auto& [path, into] : addinArchives)
-                {
-                    AddArchive(path, into, Relative(path, mod_));
-                    ++addinFiles_;
-                }
+                    AddAddinArchive(path, into, Relative(path, mod_));
                 for (const fs::path& path : packages)
                 {
                     if (Stopped())
@@ -851,7 +862,7 @@ namespace dao::mods
                         : mod_ / "packages" / "core" / "override" / path.stem();
                     AddPackage(path, into);
                 }
-                if (addinFiles_ > 0)
+                if (!usedAddins_.empty())
                     AddAddinsManifest();
                 if (moduleContent_)
                     result_.notes.push_back("Its add-in module (new areas or a campaign) was left out: the Xbox 360 "
@@ -862,26 +873,28 @@ namespace dao::mods
                                             "for the PC version's list of add-ins): only add-ins can use one.");
             }
 
-            void AddJob(Job job)
+            // Whether the job was added (not left out for another making its file).
+            bool AddJob(Job job)
             {
                 const std::string key = Lower(Utf8(job.target));
                 if (const auto it = targets_.find(key); it != targets_.end())
                 {
                     result_.notes.push_back(fmt::format("{} and {} both make {}: kept the first.",
                         jobs_[it->second].label, job.label, Relative(job.target, mod_)));
-                    return;
+                    return false;
                 }
                 std::error_code ec;
                 // A file already there that this doesn't replace (one set aside is replaced).
-                if (job.target != job.source && fs::exists(job.target, ec) &&
-                    std::ranges::find(aside_, job.target) == aside_.end())
+                if (!SamePath(job.target, job.source) && fs::exists(job.target, ec) &&
+                    std::ranges::none_of(aside_, [&](const fs::path& p) { return SamePath(p, job.target); }))
                 {
                     result_.notes.push_back(fmt::format("Kept the mod's own {} (not the one from {}).",
                         Relative(job.target, mod_), job.label));
-                    return;
+                    return false;
                 }
                 targets_.emplace(key, jobs_.size());
                 jobs_.push_back(std::move(job));
+                return true;
             }
 
             // The add-ins in a PC manifest that extend a campaign (the others are left out).
@@ -891,6 +904,8 @@ namespace dao::mods
                 const auto bytes = ReadAll(manifestXml, kMaxManifestBytes);
                 if (!bytes)
                     return;
+                // UTF-16 (with its BOM), UTF-8, or else the Western Windows code page (as
+                // mod_install reads manifests): the manifest written is UTF-8.
                 std::string xml(bytes->begin(), bytes->end());
                 if (xml.starts_with("\xFF\xFE"))
                 {
@@ -898,19 +913,33 @@ namespace dao::mods
                     memcpy(wide.data(), xml.data() + 2, wide.size() * sizeof(wchar_t));
                     xml = WideToUtf8(wide);
                 }
-                for (size_t at = xml.find("<AddInItem"); at != std::string::npos; at = xml.find("<AddInItem", at + 1))
+                else if (xml.starts_with("\xEF\xBB\xBF"))
+                    xml.erase(0, 3);
+                else if (!IsUtf8(xml))
+                    xml = WideToUtf8(ToWide(xml, 1252));
+                // A real package has one add-in or a few; a manifest's text is short. More
+                // isn't one (and mustn't make the generated manifest huge).
+                constexpr size_t kMaxAddins = 64, kMaxItems = 1024, kMaxText = 4096;
+                auto text = [&](std::string_view raw) { return Truncate(XmlText(raw), kMaxText); };
+                size_t items = 0;
+                for (size_t at = xml.find("<AddInItem"); at != std::string::npos && items++ < kMaxItems &&
+                     addins_.size() < kMaxAddins && !Stopped();
+                     at = xml.find("<AddInItem", at + 1))
                 {
-                    const size_t end = std::min(xml.find("</AddInItem>", at), xml.size());
-                    const std::string_view item = std::string_view(xml).substr(at, end - at);
+                    // To its end tag, or the next item's start if that comes first.
+                    const size_t end = std::min({ xml.find("</AddInItem>", at), xml.find("<AddInItem", at + 1), xml.size() });
+                    std::string_view item = std::string_view(xml).substr(at, end - at);
                     const std::string_view element = item.substr(0, item.find('>'));
+                    if (element.ends_with('/'))
+                        item = element;   // <AddInItem ... />: nothing inside
                     Addin addin;
                     addin.uid = XmlText(XmlAttribute(element, "UID"));
-                    addin.extends = XmlText(XmlAttribute(element, "ExtendedModuleUID"));
-                    addin.name = XmlText(XmlAttribute(element, "Name"));
+                    addin.extends = text(XmlAttribute(element, "ExtendedModuleUID"));
+                    addin.name = text(XmlAttribute(element, "Name"));
                     addin.priority = XmlNumber(XmlAttribute(element, "Priority"), 100);
                     addin.type = XmlNumber(ElementText(item, "Type"), 1);
-                    addin.title = XmlText(XmlAttribute(ElementStart(item, "Title"), "DefaultText"));
-                    addin.description = XmlText(XmlAttribute(ElementStart(item, "Description"), "DefaultText"));
+                    addin.title = text(XmlAttribute(ElementStart(item, "Title"), "DefaultText"));
+                    addin.description = text(XmlAttribute(ElementStart(item, "Description"), "DefaultText"));
                     if (addin.title.empty())
                         addin.title = addin.name.empty() ? addin.uid : addin.name;
                     // (Its UID names its folder.)
@@ -953,8 +982,23 @@ namespace dao::mods
                 const bool texture = Lower(Utf8(target.extension())) == ".dds";
                 if (texture)
                     target.replace_extension(".xds");
-                AddJob({ texture ? Kind::Texture : Kind::Other, source, archive, entry, std::move(label), target });
-                ++addinFiles_;
+                if (AddJob({ texture ? Kind::Texture : Kind::Other, source, archive, entry, std::move(label), target }))
+                    usedAddins_.insert(AddinOf(target));
+            }
+
+            // An add-in's archive, unpacked into `into` (in its folder in addins/).
+            void AddAddinArchive(const fs::path& path, const fs::path& into, const std::string& label)
+            {
+                if (AddArchive(path, into, label) > 0)
+                    usedAddins_.insert(AddinOf(into));
+            }
+
+            // The add-in (lower-case UID) a path in the mod's addins/<UID>/ is in.
+            std::string AddinOf(const fs::path& path) const
+            {
+                const fs::path relative = path.lexically_relative(mod_);
+                auto it = relative.begin();
+                return it != relative.end() && ++it != relative.end() ? Lower(Utf8(*it)) : std::string();
             }
 
             // Writes addins/manifest.xml: the add-ins in the 360 version's manifest format,
@@ -965,6 +1009,11 @@ namespace dao::mods
                 std::string xml = "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<Manifest>\n\t<AddInsList>\n";
                 for (const auto& [key, addin] : addins_)
                 {
+                    // Those whose files this converts, or converted before (their folder's there).
+                    std::error_code ec;
+                    if (!usedAddins_.contains(key) &&
+                        !fs::is_directory(mod_ / kAddinsFolder / FromUtf8(addin.uid), ec))
+                        continue;
                     xml += fmt::format("\t\t<AddInItem UID=\"{}\" Name=\"{}\" ExtendedModuleUID=\"{}\" "
                                        "Priority=\"{}\" LicenseMask=\"1\">\n",
                         XmlEscape(addin.uid), XmlEscape(addin.name), XmlEscape(addin.extends), addin.priority);
@@ -984,17 +1033,23 @@ namespace dao::mods
                     result_.leftOut.push_back(fmt::format("{}/{}: can't be written", kAddinsFolder, kAddinsManifest));
                     return;
                 }
-                AddJob({ Kind::Other, file, -1, 0, "the add-ins' manifest", mod_ / kAddinsFolder / kAddinsManifest });
+                // One from converting before is replaced (and kept in originals).
+                if (addinsManifest_)
+                    aside_.push_back(*addinsManifest_);
+                AddJob({ Kind::Other, file, -1, 0, "the add-ins' manifest",
+                    addinsManifest_.value_or(mod_ / kAddinsFolder / kAddinsManifest) });
             }
 
-            void AddArchive(const fs::path& path, const fs::path& into, const std::string& label)
+            // How many of its files are added.
+            size_t AddArchive(const fs::path& path, const fs::path& into, const std::string& label)
             {
                 auto opened = PcArchive::Open(path);
                 if (auto* error = std::get_if<std::string>(&opened))
                 {
                     result_.leftOut.push_back(fmt::format("{}: {}", label, *error));
-                    return;
+                    return 0;
                 }
+                size_t added = 0;
                 archives_.push_back(std::move(std::get<PcArchive>(opened)));
                 const int index = int(archives_.size() - 1);
                 const auto& entries = archives_.back().Entries();
@@ -1004,9 +1059,10 @@ namespace dao::mods
                     const bool texture = Lower(Utf8(target.extension())) == ".dds";
                     if (texture)
                         target.replace_extension(".xds");
-                    AddJob({ texture ? Kind::Texture : Kind::Other, path, index, i,
+                    added += AddJob({ texture ? Kind::Texture : Kind::Other, path, index, i,
                         label + "/" + entries[i].name, target });
                 }
+                return added;
             }
 
             // A file of an add-in's module, which is left out: whether it's only text
@@ -1086,11 +1142,8 @@ namespace dao::mods
                         label + "/" + WideToUtf8(relative.generic_wstring()));
                 }
                 for (const auto& [archive, addinInto] : addinArchives)
-                {
-                    AddArchive(archive, addinInto,
+                    AddAddinArchive(archive, addinInto,
                         label + "/" + WideToUtf8(archive.lexically_relative(contents).generic_wstring()));
-                    ++addinFiles_;
-                }
             }
 
             // What's read counts toward kMaxReadBytes; past it, nothing more is.
@@ -1954,15 +2007,16 @@ namespace dao::mods
             std::map<fs::path, std::string> borrowedRigs_;   // new models' targets, the game models they follow
             std::map<fs::path, std::string> meshModels_;     // models drawing a game mesh: the game's model of it
             std::set<std::string> modFiles_;                 // the mod's file names, lowercase (FindMeshModels)
-            // The add-ins that extend a campaign, by lower-case UID (ReadAddins), and how
-            // many of their files are converted.
+            // The add-ins that extend a campaign, by lower-case UID (ReadAddins), and those
+            // whose files are converted.
             struct Addin
             {
                 std::string uid, name, extends, title, description;
                 int priority = 100, type = 1;
             };
             std::map<std::string, Addin> addins_;
-            size_t addinFiles_ = 0;
+            std::set<std::string> usedAddins_;               // lower-case UIDs
+            std::optional<fs::path> addinsManifest_;         // addins/manifest.xml from converting before
             std::vector<PcArchive> archives_;
             std::vector<Job> jobs_;
             std::unordered_map<std::string, size_t> targets_;   // lower-case target -> job
