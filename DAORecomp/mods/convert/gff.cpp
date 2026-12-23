@@ -159,8 +159,20 @@ namespace dao::mods::gff
                     value.kind = Value::Kind::Generic;
                     value.type = uint16_t(typeFlags);
                     value.flags = uint16_t(typeFlags >> 16);
-                    if (ref != kNull)
-                        value.items.push_back(Read(value.type, value.flags, uint64_t(dataOffset_) + ref, depth + 1));
+                    if (ref == kNull)
+                        return value;
+                    if (value.type == kString && !value.flags)
+                    {
+                        // A generic string's ref is the string itself (its count, then its code
+                        // units), not a slot holding a ref to it: so the game's own files have it.
+                        Spend(sizeof(Value));
+                        Value text;
+                        text.kind = Value::Kind::String;
+                        text.text = String(ref);
+                        value.items.push_back(std::move(text));
+                        return value;
+                    }
+                    value.items.push_back(Read(value.type, value.flags, uint64_t(dataOffset_) + ref, depth + 1));
                     return value;
                 }
                 const uint32_t size = PrimSize(type);
@@ -326,6 +338,8 @@ namespace dao::mods::gff
                     Put32(at, v.type | uint32_t(v.flags) << 16);
                     if (v.items.empty())
                         return Put32(at + 4, kNull);
+                    if (v.type == kString && !v.flags)   // the string itself (see Reader)
+                        return WriteString(v.items[0].kind == Value::Kind::String ? &v.items[0].text : nullptr, at + 4);
                     const size_t base = Alloc(SlotSize(v.type, v.flags, templates_), BlockAlign(v.type, v.flags));
                     Put32(at + 4, uint32_t(base));
                     return Fill(v.type, v.flags, v.items[0], base, depth + 1);
