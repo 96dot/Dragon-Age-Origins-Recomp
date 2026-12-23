@@ -516,8 +516,9 @@ are tested, and the traps found so far. The build details are below.
   PyInstaller exe it replaced was deleted by antivirus as a false positive) and
   `installer.pyz`, the files tracked by git with truststore. The *Installers* workflow
   builds the folder and the exe, and publishes `DAORecomp.exe` (also as
-  `DAORecomp-Installer.exe`, the name launchers up to v0.5.1 update with) and the Linux
-  `DAORecomp-x86_64.AppImage` (`scripts/build_appimage.py`) around it.
+  `DAORecomp-Installer.exe`, the name launchers up to v0.5.1 update with), the Linux
+  `DAORecomp-x86_64.AppImage` (`scripts/build_appimage.py`) around it, and the
+  RecompLauncher zip `DAORecomp-Windows-x64.zip`.
 - `config/DAO.toml` and `config/DAO_switch_tables.toml` tell XenonRecomp where the game's
   functions and jump tables are; `scripts/patch_recompiler.py` adds the PowerPC
   instructions XenonRecomp lacked.
